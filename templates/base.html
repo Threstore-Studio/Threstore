@@ -113,7 +113,7 @@
       <div class="footer_links">
         <div><h6>YQZXHUB NEXT</h6><a href="{{ url_for('about') }}">关于 YQZXHUB NEXT</a><a href="{{ url_for('community') }}">社区</a><a href="{{ url_for('support') }}">客服</a><a href="{{ url_for('partner_dashboard') }}">开发者门户</a></div>
         <div><h6>商店</h6><a href="{{ url_for('search') }}">全部作品</a><a href="{{ url_for('search', kind='software') }}">软件</a><a href="{{ url_for('points_shop') }}">点数商店</a></div>
-        <div><h6>账户</h6>{% if g.user %}<a href="{{ url_for('library') }}">我的库</a><a href="{{ url_for('wallet') }}">点数</a><a href="{{ url_for('wishlist') }}">愿望单</a>{% else %}<a href="{{ url_for('login') }}">登录</a><a href="{{ url_for('register') }}">注册</a>{% endif %}</div>
+        <div><h6>账户</h6>{% if g.user %}<a href="{{ url_for('library') }}">我的库</a><a href="{{ url_for('wallet') }}">钱包</a><a href="{{ url_for('wishlist') }}">愿望单</a>{% else %}<a href="{{ url_for('login') }}">登录</a><a href="{{ url_for('register') }}">注册</a>{% endif %}</div>
       </div>
     </div>
   </div>

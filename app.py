@@ -30,7 +30,8 @@ BUILD_MAX_BYTES = 2 * 1024 * 1024 * 1024  # 版本管理：单个文件包上限
 CLOUD_VERSION_KEEP = 5  # 云存档：每个存档保留的历史版本数量
 app.config.update(
     SECRET_KEY=os.environ.get("SECRET_KEY") or "dev-change-me-yqzx",
-    DATABASE=os.path.join(BASE_DIR, "store.db"),
+    # 生产环境把数据库放到 Web 根目录之外（如 /var/lib/yqzxhub/store.db），避免被静态服务直接下载。
+    DATABASE=os.environ.get("DATABASE") or os.path.join(BASE_DIR, "store.db"),
     SEND_FILE_MAX_AGE_DEFAULT=3600,
     MAX_CONTENT_LENGTH=BUILD_MAX_BYTES + 16 * 1024 * 1024,
 )

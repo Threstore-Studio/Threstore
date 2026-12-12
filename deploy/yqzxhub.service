@@ -1,0 +1,46 @@
+[Unit]
+Description=YQZXHUB Game Store (Gunicorn WSGI)
+Documentation=https://github.com/YQZXHUB-Studio/YQZXHUB
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# 专用运行账户，不要用 root
+User=yqzxhub
+Group=yqzxhub
+WorkingDirectory=/var/www/yqzxhub
+
+# 虚拟环境优先；所有密钥/路径通过环境变量注入，不写进代码
+Environment="PATH=/var/www/yqzxhub/venv/bin"
+Environment="SECRET_KEY=REPLACE_WITH_RANDOM_64_HEX"
+Environment="DATABASE=/var/lib/yqzxhub/store.db"
+
+# -w 工作进程数：官方建议 CPU 核数 × 2，可按服务器配置调整
+# --timeout 300：开发者上传 2GB 版本包时避免被 worker 超时杀掉
+# --access-logfile / --error-logfile：日志交给 systemd journal + 文件双写
+ExecStart=/var/www/yqzxhub/venv/bin/gunicorn \
+    --workers 4 \
+    --worker-class sync \
+    --bind 127.0.0.1:8000 \
+    --timeout 300 \
+    --graceful-timeout 60 \
+    --keep-alive 5 \
+    --access-logfile /var/log/yqzxhub/access.log \
+    --error-logfile /var/log/yqzxhub/error.log \
+    --log-level info \
+    app:app
+
+# 崩溃/重启后自动拉起，这是 systemd 守护的核心
+Restart=always
+RestartSec=5
+KillMode=mixed
+
+# 安全加固：限制进程权限
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/var/www/yqzxhub /var/lib/yqzxhub /var/log/yqzxhub
+
+[Install]
+WantedBy=multi-user.target

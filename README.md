@@ -114,7 +114,9 @@ YQZXHUB NEXT 是一个基于 **Flask + SQLite** 的游戏分发平台，包含�
 pip install -r requirements.txt
 ```
 
-> 说明：项目在较新的 Flask / Werkzeug / Python 3.11 环境下验证通过。若 `requirements.txt` 中的旧版本号与你的环境冲突，可直接安装较新的 Flask（如 `pip install "Flask>=2.0" Pillow Werkzeug`），代码已做兼容处理。
+> 说明：`requirements.txt` 已锁定到验证通过的版本（Flask 3.1.3 / Werkzeug 3.1.9 / Pillow 12.3.0 / gunicorn 23.0.0），并已在 Python 3.11 环境验证。
+
+> **生产部署**：不要用 `flask run` 直接对外服务。完整的三层架构（Gunicorn + systemd + Nginx + HTTPS + 防火墙）见 **[DEPLOY.md](DEPLOY.md)**，一键脚本为 `deploy/deploy.sh`。
 
 ### 3. 首次初始化
 
@@ -218,8 +220,10 @@ YQZX-web/
 | 配置项 | 环境变量 | 默认值 | 说明 |
 |---|---|---|---|
 | `SECRET_KEY` | `SECRET_KEY` | `dev-change-me-yqzx` | 会话签名密钥，生产必须修改 |
-| `DATABASE` | — | `store.db` | SQLite 数据库路径 |
+| `DATABASE` | `DATABASE` | `store.db` | SQLite 数据库路径；生产建议设为 Web 根目录之外的绝对路径 |
 | `SETUP_INVITE` | `SETUP_INVITE` | 空 | 初始化口令，设置后 `/setup` 需输入 |
+
+支付网关密钥、开发者分成比例等管理项在站点管理后台配置，不写入代码或环境变量。生产部署所需的全部环境变量见 [DEPLOY.md](DEPLOY.md)。
 
 上传限制：
 - 版本包单个文件上限 **2GB**
@@ -229,13 +233,20 @@ YQZX-web/
 
 ## 🛠️ 技术栈
 
-| 层次 | 技术 |
-|---|---|
-| 后端 | Python 3.8+、Flask、Werkzeug、SQLite |
-| 前端 | 原生 HTML5、CSS3（渐变/圆角/响应式）、JavaScript（XMLHttpRequest 上传） |
-| 图像处理 | Pillow（头像缩放裁剪） |
-| 客户端 | Electron（通过 REST API 对接） |
-| 数据库迁移 | 启动时自动 `ALTER TABLE` 兼容旧库 |
+| 层次 | 技术 | 版本 / 说明 |
+|---|---|---|
+| 运行时 | Python | 3.11（3.8+ 可运行） |
+| Web 框架 | Flask + Werkzeug + Jinja2 | 3.1.3 / 3.1.9 / 3.1.6 |
+| 数据库 | SQLite 3 | 53 张表；启动时自动增量迁移（`ALTER TABLE` / `CREATE TABLE IF NOT EXISTS`） |
+| 前端 | 原生 HTML5 / CSS3 / JavaScript | 无构建步骤，XMLHttpRequest 分片上传与进度条 |
+| 视觉 | MONO 黑白灰画廊风格 | 圆角卡片、点阵纹理、程序化 SVG 占位图 |
+| 图像处理 | Pillow | 12.3.0，头像裁剪与图片合法性校验 |
+| 支付 | 微信支付 v2 Native / 支付宝当面付 | 见 `payment.py`；支持免密钥测试模式 |
+| 生产部署 | Gunicorn + systemd + Nginx | Gunicorn 23.0.0；详见 [DEPLOY.md](DEPLOY.md) |
+| 安全 | ufw + Certbot | 防火墙双层放行与免费 HTTPS 证书 |
+| 客户端 | Electron（外部项目） | 通过 REST API 对接 `/api/yqzxhubwork/v1/*` |
+
+版本锁定见 [requirements.txt](requirements.txt)。
 
 ---
 
@@ -253,9 +264,35 @@ YQZX-web/
 
 ---
 
-## 📄 许可证
+## 📄 版权与许可
 
-本项目采用 [MIT License](LICENSE) 开源。
+### 本项目
+
+本项目源代码采用 [MIT License](LICENSE) 开源，版权所有 © 2026 YQZXHUB。你可以自由使用、复制、修改、合并、发布、分发、再许可或销售本软件副本，条件是保留版权声明与许可文本。软件按“原样”提供，不作任何明示或暗示的担保。
+
+### 第三方组件
+
+项目依赖的开源组件分别遵循各自的许可证，著作权归原作者所有，本项目仅通过包管理器引用，未修改其源码：
+
+| 组件 | 用途 | 许可 |
+|---|---|---|
+| Flask / Werkzeug / Jinja2 | Web 框架与模板引擎 | BSD-3-Clause |
+| requests | 支付网关 HTTP 回调 | Apache-2.0 |
+| Pillow | 图像处理 | HPND |
+| Gunicorn | 生产 WSGI 服务器 | MIT |
+| Nginx / Certbot / ufw | 生产反向代理、证书与防火墙 | BSD-2-Clause / Apache-2.0 / GPL-2.0 |
+
+完整依赖及锁定版本见 [requirements.txt](requirements.txt)。网站内的"关于"页面（`/about`）也提供同样的版权说明。
+
+### 商标与素材声明
+
+- Steam 是 Valve Corporation 的商标，TapTap 是心动公司的商标，WeGame 是腾讯公司的商标。本项目与上述公司无任何关联，界面布局仅作参考，不包含其源代码、商标图形或专有素材。
+- 微信支付是腾讯公司的商标，支付宝是蚂蚁集团的商标。接入真实支付前，请自行向对应平台申请商户资质，并遵守其服务协议与结算规则。
+- 平台内作品、图片、文字、评测等内容均由用户上传，上传者应确保其合法性；本项目不对用户内容的合法性承担责任。
+
+### 支付与合规
+
+`payment.py` 中的支付网关仅提供接口对接能力，默认以测试模式运行，不代收、不沉淀任何真实资金。生产环境的商户号、密钥、回调地址由站点管理员在管理后台自行配置，请依当地法规完成经营主体登记与税务处理。
 
 ---
 
