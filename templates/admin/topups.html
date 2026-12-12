@@ -1,0 +1,25 @@
+{% extends "admin_base.html" %}
+{% block title %}充值记录 - 管理控制台{% endblock %}
+{% block content %}
+<div class="admin_head"><h1>充值记录</h1><p>全部钱包充值订单 · 已到账合计 <b>{{ fmt_money(total_paid) }}</b></p></div>
+<div class="admin_card">
+  {% if topups %}
+  <table class="data_table">
+    <thead><tr><th>订单号</th><th>用户</th><th>金额</th><th>渠道</th><th>状态</th><th>交易号</th><th>支付时间</th></tr></thead>
+    <tbody>
+      {% for t in topups %}
+      <tr>
+        <td>{{ t.order_no }}</td>
+        <td>{{ t.nickname }}（{{ t.username }}）</td>
+        <td>{{ fmt_money(t.amount_cents) }}</td>
+        <td>{{ {'wechat':'微信支付','alipay':'支付宝'}.get(t.channel, t.channel) }}</td>
+        <td><span class="fin_status s_{{ 'paid' if t.status=='paid' else ('pending' if t.status=='pending' else 'rejected') }}">{{ {'paid':'已到账','pending':'待支付','closed':'已关闭'}.get(t.status, t.status) }}</span></td>
+        <td>{{ t.trade_no or '—' }}</td>
+        <td>{{ t.paid_at or t.created_at[:16] }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="hint">暂无充值记录。</p>{% endif %}
+</div>
+{% endblock %}

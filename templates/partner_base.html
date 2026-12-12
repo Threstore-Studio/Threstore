@@ -19,6 +19,7 @@
       <a href="{{ url_for('partner_dashboard') }}" class="{% if request.endpoint == 'partner_dashboard' %}active{% endif %}">仪表盘</a>
       <a href="{{ url_for('partner_team') }}" class="{% if request.endpoint in ('partner_team', 'partner_new_developer', 'partner_team_invite_member', 'partner_team_invite_action') %}active{% endif %}">团队管理</a>
       <a href="{{ url_for('partner_shop_items') }}" class="{% if request.endpoint in ('partner_shop_items', 'partner_shop_item_delete') %}active{% endif %}">点数物品</a>
+      <a href="{{ url_for('partner_finance') }}" class="{% if request.endpoint in ('partner_finance', 'partner_payout_apply') %}active{% endif %}">财务</a>
       <a href="{{ url_for('partner_docs') }}" class="{% if request.endpoint == 'partner_docs' %}active{% endif %}">文档</a>
       <a href="{{ url_for('partner_support') }}" class="{% if request.endpoint == 'partner_support' %}active{% endif %}">支持</a>
     </nav>

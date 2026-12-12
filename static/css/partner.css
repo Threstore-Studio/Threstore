@@ -1040,3 +1040,31 @@ input[type="checkbox"] { accent-color: #fff; }
 .share_form label { color: var(--text-dim); font-size: 13px; display: flex; flex-direction: column; gap: 6px; max-width: 420px; }
 .share_form select { background: var(--grad-input); border: 1px solid var(--border); color: var(--text-bright); border-radius: 8px; padding: 9px 10px; font: inherit; }
 [hidden] { display: none !important; }
+
+/* ============================================================
+   开发者财务 / 提现
+   ============================================================ */
+.fin_cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 22px; }
+@media (max-width: 820px) { .fin_cards { grid-template-columns: 1fr; } }
+.fin_card { background: var(--grad-panel-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 22px; }
+.fin_card.primary { background: linear-gradient(150deg, #fafafa 0%, #e6e6e6 100%); color: #111; }
+.fin_card_label { color: var(--text-dim); font-size: 11px; text-transform: uppercase; letter-spacing: .1em; }
+.fin_card.primary .fin_card_label { color: #666; }
+.fin_card_value { font-size: 30px; font-weight: 900; color: #fff; margin: 10px 0 6px; }
+.fin_card.primary .fin_card_value { color: #111; }
+.fin_card_sub { color: var(--text-dim); font-size: 11px; }
+.fin_card.primary .fin_card_sub { color: #555; }
+.fin_section { background: var(--grad-panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 22px; margin-bottom: 16px; }
+.fin_section h2 { color: #fff; font-size: 16px; margin-bottom: 16px; }
+.fin_form_row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-bottom: 16px; }
+@media (max-width: 700px) { .fin_form_row { grid-template-columns: 1fr; } }
+.fin_form label { display: flex; flex-direction: column; gap: 6px; color: var(--text-dim); font-size: 12px; }
+.fin_form input, .fin_form select { background: var(--grad-input); border: 1px solid var(--border); color: var(--text-bright); border-radius: 8px; padding: 9px 11px; font: inherit; }
+.fin_table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.fin_table th { text-align: left; color: var(--text-dim); font-weight: 600; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+.fin_table td { color: var(--text); padding: 10px; border-bottom: 1px solid var(--border-soft); }
+.fin_plus { color: #fff; font-weight: 700; }
+.fin_status { font-size: 11px; padding: 2px 8px; border-radius: 6px; background: #333; color: #ccc; white-space: nowrap; }
+.fin_status.s_paid, .fin_status.s_approved { background: #e8e8e8; color: #111; font-weight: 700; }
+.fin_status.s_pending { background: #4a4a4a; color: #fff; }
+.fin_status.s_rejected { background: #5a2a2a; color: #f0b0b0; }

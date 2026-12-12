@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS users (
     bio TEXT NOT NULL DEFAULT '',
     hue INTEGER NOT NULL DEFAULT 200,
     wallet_cents INTEGER NOT NULL DEFAULT 0,
+    money_cents INTEGER NOT NULL DEFAULT 0,
     is_admin INTEGER NOT NULL DEFAULT 0,
     banned INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
@@ -484,6 +485,63 @@ CREATE TABLE IF NOT EXISTS game_shares (
 );
 CREATE INDEX IF NOT EXISTS idx_game_shares_game ON game_shares(game_id);
 CREATE INDEX IF NOT EXISTS idx_game_shares_user ON game_shares(user_id, status);
+
+-- 商业化钱包（人民币，单位：分）：与点数 wallet_cents 完全独立。
+-- 充值订单：记录每次向钱包充值的请求、支付渠道与到账状态。
+CREATE TABLE IF NOT EXISTS wallet_topups (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_no TEXT NOT NULL UNIQUE,
+    user_id INTEGER NOT NULL,
+    amount_cents INTEGER NOT NULL,
+    channel TEXT NOT NULL DEFAULT 'wechat',
+    status TEXT NOT NULL DEFAULT 'pending',
+    trade_no TEXT NOT NULL DEFAULT '',
+    paid_at TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_wallet_topups_user ON wallet_topups(user_id, id DESC);
+
+-- 钱包流水：充值/消费/分成/提现/退款等一切资金变动。
+CREATE TABLE IF NOT EXISTS wallet_txns (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    amount_cents INTEGER NOT NULL,
+    balance_after INTEGER NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    ref TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_wallet_txns_user ON wallet_txns(user_id, id DESC);
+
+-- 开发者提现申请：开发者把分成收入提现，管理员审核打款。
+CREATE TABLE IF NOT EXISTS payout_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    amount_cents INTEGER NOT NULL,
+    channel TEXT NOT NULL DEFAULT 'alipay',
+    account TEXT NOT NULL DEFAULT '',
+    real_name TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending',
+    review_note TEXT NOT NULL DEFAULT '',
+    reviewed_at TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_payout_user ON payout_requests(user_id, id DESC);
+
+-- 游戏收入分成记录：每笔订单给开发者的分成入账明细。
+CREATE TABLE IF NOT EXISTS revenue_shares (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_no TEXT NOT NULL,
+    game_id INTEGER NOT NULL,
+    game_name TEXT NOT NULL DEFAULT '',
+    developer_id INTEGER NOT NULL,
+    gross_cents INTEGER NOT NULL,
+    rate INTEGER NOT NULL,
+    share_cents INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_revenue_dev ON revenue_shares(developer_id, id DESC);
 """
 
 
@@ -543,6 +601,9 @@ def init_db(path, force=False):
         conn.execute("ALTER TABLE users ADD COLUMN last_signin_date TEXT NOT NULL DEFAULT ''")
     if "last_login_date" not in cols:
         conn.execute("ALTER TABLE users ADD COLUMN last_login_date TEXT NOT NULL DEFAULT ''")
+    # 商业化钱包：人民币余额（与点数 wallet_cents 独立）。
+    if "money_cents" not in cols:
+        conn.execute("ALTER TABLE users ADD COLUMN money_cents INTEGER NOT NULL DEFAULT 0")
     bcols = {r[1] for r in conn.execute("PRAGMA table_info(builds)")}
     if "filename" not in bcols:
         conn.execute("ALTER TABLE builds ADD COLUMN filename TEXT NOT NULL DEFAULT ''")
@@ -687,6 +748,8 @@ def init_db(path, force=False):
         "permissions": "",         # 权限开关 JSON，空表示全部按默认开启
         "point_picks": "",         # 商店首页点数精选（物品 code 列表）
         "shop_featured": "",       # 点数商店页顶部推荐（物品 code 列表）
+        "payment_config": "",      # 支付网关配置 JSON（微信/支付宝商户号、密钥、回调、测试模式）
+        "revenue_share": "70",     # 开发者分成比例（%），默认 70%
     }
     for key, value in defaults.items():
         conn.execute("INSERT OR IGNORE INTO site_settings (key, value) VALUES (?,?)", (key, value))

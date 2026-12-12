@@ -41,7 +41,7 @@
       <td><a href="{{ url_for('game_page', gid=g.id) }}" target="_blank">{{ g.name }}</a></td>
       <td>{{ g.developer }}</td>
       <td>{{ g.owner or '—' }}</td>
-      <td>{{ fmt_price(g.final_cents) }}</td>
+      <td>{{ fmt_money(g.final_cents) }}</td>
       <td>{{ g.owner_count }}</td>
       <td>{{ g.review_count }}</td>
       <td><span class="pill st_{{ g.status }}">{{ status_labels.get(g.status, g.status) }}</span></td>

@@ -39,6 +39,8 @@
       <a href="{{ url_for('admin_developer_reviews') }}" class="{% if request.endpoint in ('admin_developer_reviews', 'admin_developer_action') %}active{% endif %}">开发者审核{% if admin_pending_developers %}<span class="nav_badge">{{ admin_pending_developers }}</span>{% endif %}</a>
       <a href="{{ url_for('admin_reviews') }}" class="{% if request.endpoint in ('admin_reviews', 'admin_review_delete') %}active{% endif %}">评测审核</a>
       <a href="{{ url_for('admin_orders') }}" class="{% if request.endpoint == 'admin_orders' %}active{% endif %}">订单</a>
+      <a href="{{ url_for('admin_topups') }}" class="{% if request.endpoint == 'admin_topups' %}active{% endif %}">充值记录</a>
+      <a href="{{ url_for('admin_payouts') }}" class="{% if request.endpoint in ('admin_payouts', 'admin_payout_action') %}active{% endif %}">提现审核{% if admin_pending_payouts %}<span class="nav_badge">{{ admin_pending_payouts }}</span>{% endif %}</a>
       <a href="{{ url_for('admin_keys') }}" class="{% if request.endpoint in ('admin_keys', 'admin_keys_generate', 'admin_key_action') %}active{% endif %}">密钥审计</a>
       <a href="{{ url_for('admin_notices') }}" class="{% if request.endpoint in ('admin_notices', 'admin_notice_create', 'admin_notice_action') %}active{% endif %}">站内通知</a>
       <a href="{{ url_for('admin_shop_items') }}" class="{% if request.endpoint in ('admin_shop_items', 'admin_shop_item_action') %}active{% endif %}">点数商店{% if admin_pending_items %}<span class="nav_badge">{{ admin_pending_items }}</span>{% endif %}</a>

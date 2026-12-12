@@ -16,9 +16,10 @@
     {% endfor %}
   </div>
   <div class="receipt_summary">
-    <span>总点数</span>
-    <strong>{{ fmt_price(total) }}</strong>
+    <span>实付金额</span>
+    <strong>{{ fmt_money(total) if total > 0 else '免费' }}</strong>
   </div>
+  {% if saved %}<div class="receipt_summary"><span>优惠</span><strong>-{{ fmt_money(saved) }}</strong></div>{% endif %}
   <div class="receipt_actions">
     <a href="{{ url_for('library') }}" class="btn_white">前往我的库</a>
     <a href="{{ url_for('orders_history') }}" class="btn_ghost">查看订单</a>

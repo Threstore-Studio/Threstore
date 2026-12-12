@@ -21,6 +21,7 @@ from werkzeug.utils import secure_filename
 
 # art.py 的自动美术渲染已停用（改为开发者上传素材 + 静态占位图）
 from db import close_db, get_db, init_db
+import payment  # 商业化支付网关：微信 Native / 支付宝当面付 / 测试模式
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -187,8 +188,8 @@ SORTS = {
     "relevance": ("相关度", "sales DESC"),
     "released": ("发行日期", "release_date DESC"),
     "name": ("名称", "name COLLATE NOCASE ASC"),
-    "price_asc": ("点数从低到高", "final_cents ASC"),
-    "price_desc": ("点数从高到低", "final_cents DESC"),
+    "price_asc": ("价格从低到高", "final_cents ASC"),
+    "price_desc": ("价格从高到低", "final_cents DESC"),
     "reviews": ("用户评测", "(positive * 1.0 / (positive + negative + 1)) DESC"),
 }
 PAGE_SIZE = 15
@@ -206,10 +207,68 @@ def fmt_price(points):
 
 
 def add_points(db, uid, delta, reason):
-    """给用户点数账户增减点数并记录流水。
+    """给用户点数账户增减点数并记录流水（点数仅用于装饰兑换）。
     """
     db.execute("UPDATE users SET wallet_cents = wallet_cents + ? WHERE id=?", (delta, uid))
     db.execute("INSERT INTO point_log (user_id, delta, reason) VALUES (?,?,?)", (uid, delta, reason))
+
+
+# ---------------------------------------------------------------- 商业化钱包（人民币）
+def fmt_money(cents):
+    """把分格式化成人民币字符串，如 19900 -> ¥199.00。"""
+    if cents is None:
+        return ""
+    return "¥{:,.2f}".format(int(cents) / 100.0)
+
+
+def money_balance(db, uid):
+    """读取用户的人民币钱包余额（分）。"""
+    row = db.execute("SELECT money_cents FROM users WHERE id=?", (uid,)).fetchone()
+    return int(row["money_cents"]) if row else 0
+
+
+def add_money(db, uid, delta, kind, note="", ref=""):
+    """增减用户钱包余额并写资金流水，返回变动后的余额。
+
+    delta 为正表示入账（充值/分成/退款），为负表示出账（消费/提现）。
+    """
+    db.execute("UPDATE users SET money_cents = MAX(0, money_cents + ?) WHERE id=?", (delta, uid))
+    bal = money_balance(db, uid)
+    db.execute(
+        "INSERT INTO wallet_txns (user_id, kind, amount_cents, balance_after, note, ref) "
+        "VALUES (?,?,?,?,?,?)", (uid, kind, delta, bal, note, ref))
+    return bal
+
+
+def revenue_rate():
+    """开发者分成比例（0-100），默认 70%。"""
+    try:
+        rate = int(get_setting("revenue_share", "70"))
+        return max(0, min(100, rate))
+    except (ValueError, TypeError):
+        return 70
+
+
+def payment_config():
+    """支付网关配置：商户号、密钥、回调域名、渠道开关、测试模式。"""
+    default = {
+        "wechat_enabled": False, "wechat_mchid": "", "wechat_appid": "",
+        "wechat_key": "", "wechat_notify": "",
+        "alipay_enabled": False, "alipay_appid": "", "alipay_private_key": "",
+        "alipay_public_key": "", "alipay_notify": "",
+        "test_mode": True,  # 测试模式：无需真实商户号，本地模拟支付到账
+    }
+    cfg = dict(default)
+    saved = get_json_setting("payment_config", {})
+    if isinstance(saved, dict):
+        cfg.update(saved)
+    return cfg
+
+
+def any_pay_channel_enabled():
+    """是否存在可用的收款渠道（真实商户或测试模式）。"""
+    cfg = payment_config()
+    return bool(cfg.get("test_mode") or cfg.get("wechat_enabled") or cfg.get("alipay_enabled"))
 
 
 # ---------------------------------------------------------------- 站点设置 / 权限开关 / 等级经验
@@ -771,7 +830,8 @@ def load_user():
     if client_port and 0 < client_port < 65536:
         session["client_port"] = client_port
     if request.method == "POST" and not (
-            (request.path.startswith("/api/yqzxwork/") or request.path.startswith("/api/yqzxhubwork/") or request.path.startswith("/api/client/"))):
+            (request.path.startswith("/api/yqzxwork/") or request.path.startswith("/api/yqzxhubwork/")
+             or request.path.startswith("/api/client/") or request.path.startswith("/pay/notify/"))):
         token = request.form.get("csrf") or request.headers.get("X-CSRF-Token")
         if token != session["csrf"]:
             abort(400, "CSRF 校验失败，请刷新页面重试。")
@@ -797,6 +857,7 @@ def inject_globals():
     admin_pending_games = 0
     admin_pending_developers = 0
     admin_pending_items = 0
+    admin_pending_payouts = 0
     if g.user:
         pending = get_db().execute(
             "SELECT COUNT(*) FROM friend_requests WHERE to_id=? AND status='pending'",
@@ -808,6 +869,8 @@ def inject_globals():
                 "SELECT COUNT(*) FROM developers WHERE status='pending'").fetchone()[0]
             admin_pending_items = get_db().execute(
                 "SELECT COUNT(*) FROM shop_items WHERE status='pending'").fetchone()[0]
+            admin_pending_payouts = get_db().execute(
+                "SELECT COUNT(*) FROM payout_requests WHERE status='pending'").fetchone()[0]
         active_notices = get_db().execute(
             "SELECT n.* FROM notifications n LEFT JOIN notification_reads r "
             "ON r.notification_id=n.id AND r.user_id=? "
@@ -815,6 +878,8 @@ def inject_globals():
             (g.user["id"],)).fetchall()
     return dict(
         fmt_price=fmt_price,
+        fmt_money=fmt_money,
+        money_balance=money_balance(get_db(), g.user["id"]) if g.user else 0,
         csrf_token=session.get("csrf", ""),
         cart_count=len(cart_ids()),
         nav_tags=[t for t, _ in CATEGORY_TILES],
@@ -827,6 +892,7 @@ def inject_globals():
         admin_pending_games=admin_pending_games,
         admin_pending_developers=admin_pending_developers,
         admin_pending_items=admin_pending_items,
+        admin_pending_payouts=admin_pending_payouts,
         point_kind_labels=KIND_LABELS,
         active_notices=active_notices,
         frame_of=frame_of,
@@ -1331,7 +1397,7 @@ def suggest():
     if not term:
         return jsonify([])
     rows = query_games("name LIKE ?", ("%" + term + "%",), limit=5)
-    return jsonify([{"id": r["id"], "name": r["name"], "price": fmt_price(r["final_cents"]) if not r["coming_soon"] else "即将推出",
+    return jsonify([{"id": r["id"], "name": r["name"], "price": fmt_money(r["final_cents"]) if not r["coming_soon"] else "即将推出",
                      "url": url_for("game_page", gid=r["id"]), "img": url_for("game_art", gid=r["id"], kind="capsule")}
                     for r in rows])
 
@@ -1481,7 +1547,10 @@ def add_free(gid):
 @app.route("/checkout", methods=["GET", "POST"])
 @login_required
 def checkout():
-    """结算：把购物车中的免费游戏加入库。
+    """结算：用人民币钱包余额购买购物车中的作品，并给开发者结算分成。
+
+    免费作品（final_cents=0）直接入库不扣款；付费作品需钱包余额充足，
+    支付后写入订单、资金流水，并按 revenue_share 给作品归属开发者入账分成。
     """
     ids = [i for i in cart_ids() if i not in owned_ids()]
     items = query_games("id IN ({})".format(",".join("?" * len(ids))), ids) if ids else []
@@ -1495,19 +1564,23 @@ def checkout():
             flash("请先同意用户协议。", "error")
             return redirect(url_for("checkout"))
         db = get_db()
-        wallet = db.execute("SELECT wallet_cents FROM users WHERE id=?", (g.user["id"],)).fetchone()[0]
-        if wallet < total:
-            flash("点数不足。可到点数账户每日签到获取点数，或使用激活码兑换。", "error")
-            return redirect(url_for("checkout"))
-        # 生成订单号：YQ + 日期 + 订单自增占位（插入后再回填真实 id）。
+        balance = money_balance(db, g.user["id"])
+        if total > 0 and balance < total:
+            flash("钱包余额不足，请先充值。", "error")
+            return redirect(url_for("recharge"))
         order_no = "YQ" + date.today().strftime("%Y%m%d") + secrets.token_hex(3).upper()
         saved = sum(i["price_cents"] - i["final_cents"] for i in items)
+        method = "wallet" if total > 0 else "free"
         cur = db.execute(
             "INSERT INTO orders (order_no, user_id, total_cents, items, status, payment_method, discount_cents) "
-            "VALUES (?,?,?,?, 'completed', 'points', ?)",
-            (order_no, g.user["id"], total, json.dumps([i["id"] for i in items]), saved))
+            "VALUES (?,?,?,?, 'completed', ?, ?)",
+            (order_no, g.user["id"], total, json.dumps([i["id"] for i in items]), method, saved))
         order_id = cur.lastrowid
-        add_points(db, g.user["id"], -total, "购买作品 #{}".format(order_no))
+        if total > 0:
+            add_money(db, g.user["id"], -total, "purchase",
+                      "购买作品 #{}".format(order_no), "order:{}".format(order_no))
+        # 逐项入库，并为有归属的付费作品结算开发者分成。
+        rate = revenue_rate()
         for it in items:
             db.execute("INSERT OR IGNORE INTO library (user_id, game_id) VALUES (?,?)", (g.user["id"], it["id"]))
             db.execute("DELETE FROM wishlist WHERE user_id=? AND game_id=?", (g.user["id"], it["id"]))
@@ -1515,9 +1588,19 @@ def checkout():
             db.execute(
                 "INSERT INTO order_items (order_id, game_id, game_name, price_cents, discount) VALUES (?,?,?,?,?)",
                 (order_id, it["id"], it["name"], it["price_cents"], it["discount"]))
+            if it["final_cents"] > 0 and it.get("owner_id"):
+                share = it["final_cents"] * rate // 100
+                if share > 0:
+                    db.execute(
+                        "INSERT INTO revenue_shares (order_no, game_id, game_name, developer_id, gross_cents, rate, share_cents) "
+                        "VALUES (?,?,?,?,?,?,?)",
+                        (order_no, it["id"], it["name"], it["owner_id"], it["final_cents"], rate, share))
+                    add_money(db, it["owner_id"], share, "revenue",
+                              "《{}》销售分成（{}%）".format(it["name"], rate), "order:{}".format(order_no))
         db.commit()
         session["cart"] = []
-        return render_template("receipt.html", items=items, total=total, order_id=order_id, order_no=order_no)
+        return render_template("receipt.html", items=items, total=total, order_id=order_id, order_no=order_no,
+                               saved=saved)
     return render_template("checkout.html", items=items, total=total)
 
 
@@ -1565,11 +1648,215 @@ def wallet():
             "WHERE inv.user_id=? ORDER BY inv.acquired_at DESC", (g.user["id"],)):
         owned_items.append({"name": r["name"], "kind": r["kind"], "image_url": ""})
     lvl, prog, lvl_color = level_info(g.user)
+    # 商业化钱包：资金流水与最近充值记录。
+    txns = db.execute("SELECT * FROM wallet_txns WHERE user_id=? ORDER BY id DESC LIMIT 30",
+                      (g.user["id"],)).fetchall()
+    topups = db.execute("SELECT * FROM wallet_topups WHERE user_id=? ORDER BY id DESC LIMIT 10",
+                        (g.user["id"],)).fetchall()
     return render_template("wallet.html", history=history, log=log, owned_items=owned_items,
                            claimed_today=_claimed_today(db, g.user["id"]),
                            rules=points_rules(), exp=int(g.user["exp"] if "exp" in g.user.keys() else 0),
                            level=lvl, level_progress=prog, level_color=lvl_color,
-                           streak=int(g.user["signin_streak"] if "signin_streak" in g.user.keys() else 0))
+                           streak=int(g.user["signin_streak"] if "signin_streak" in g.user.keys() else 0),
+                           money=money_balance(db, g.user["id"]), txns=txns, topups=topups,
+                           pay_channels=payment_config())
+
+
+# ---------------------------------------------------------------- 充值 / 支付网关
+TOPUP_PRESETS = [600, 3000, 6800, 12800, 32800, 64800]  # 充值档位（分）
+
+
+@app.route("/wallet/recharge", methods=["GET", "POST"])
+@login_required
+def recharge():
+    """充值页：选择金额档位与支付渠道，创建充值订单并跳转支付。"""
+    cfg = payment_config()
+    if request.method == "POST":
+        if not any_pay_channel_enabled():
+            flash("商店尚未开放充值，请联系管理员配置支付渠道。", "error")
+            return redirect(url_for("recharge"))
+        try:
+            amount = int(round(float(request.form.get("amount", "0")) * 100))
+        except (ValueError, TypeError):
+            amount = 0
+        if amount < 100 or amount > 1000000:
+            flash("充值金额需在 1 元至 10,000 元之间。", "error")
+            return redirect(url_for("recharge"))
+        channel = request.form.get("channel", "wechat")
+        # 测试模式不走真实商户，直接走模拟支付确认页；真实渠道校验对应开关。
+        if not cfg.get("test_mode"):
+            if channel == "wechat" and not cfg.get("wechat_enabled"):
+                flash("微信支付暂未开放，请选择其他渠道。", "error")
+                return redirect(url_for("recharge"))
+            if channel == "alipay" and not cfg.get("alipay_enabled"):
+                flash("支付宝暂未开放，请选择其他渠道。", "error")
+                return redirect(url_for("recharge"))
+        db = get_db()
+        order_no = "CZ" + date.today().strftime("%Y%m%d") + secrets.token_hex(5).upper()
+        db.execute(
+            "INSERT INTO wallet_topups (order_no, user_id, amount_cents, channel, status) "
+            "VALUES (?,?,?,?, 'pending')", (order_no, g.user["id"], amount, channel))
+        db.commit()
+        return redirect(url_for("pay_checkout", order_no=order_no))
+    return render_template("recharge.html", presets=TOPUP_PRESETS, cfg=cfg,
+                           money=money_balance(get_db(), g.user["id"]))
+
+
+@app.route("/wallet/pay/<order_no>", methods=["GET", "POST"])
+@login_required
+def pay_checkout(order_no):
+    """支付页：展示充值订单与二维码；测试模式提供「模拟支付成功」按钮。"""
+    db = get_db()
+    topup = db.execute("SELECT * FROM wallet_topups WHERE order_no=? AND user_id=?",
+                       (order_no, g.user["id"])).fetchone()
+    if topup is None:
+        abort(404)
+    cfg = payment_config()
+    if topup["status"] == "paid":
+        return redirect(url_for("recharge_done", order_no=order_no))
+    if request.method == "POST" and request.form.get("action") == "mock" and cfg.get("test_mode"):
+        _mark_topup_paid(db, topup, trade_no="MOCK" + secrets.token_hex(6).upper())
+        return redirect(url_for("recharge_done", order_no=order_no))
+    qr_data = ""
+    err = ""
+    pay_url = ""
+    if request.method == "POST" and request.form.get("action") == "create":
+        notify_base = request.host_url.rstrip("/")
+        subject = "YQZXHUB 钱包充值 {}".format(order_no)
+        if cfg.get("test_mode"):
+            # 测试模式：二维码编码一个本地确认链接，供手机扫码后在本机继续。
+            pay_url = url_for("pay_mock", order_no=order_no, _external=True)
+            qr_data = pay_url
+        elif topup["channel"] == "wechat":
+            code_url, err = payment.wx_unified_order(
+                cfg, order_no, topup["amount_cents"], subject,
+                notify_base + url_for("notify_wechat"))
+            qr_data = code_url
+        elif topup["channel"] == "alipay":
+            code_url, err = payment.ali_precreate(
+                cfg, order_no, topup["amount_cents"] / 100.0, subject,
+                notify_base + url_for("notify_alipay"))
+            qr_data = code_url
+        else:
+            err = "未知支付渠道"
+        if qr_data:
+            session["pay_qr_{}".format(order_no)] = qr_data
+    return render_template("pay_checkout.html", topup=topup, cfg=cfg, qr_data=qr_data,
+                           pay_url=pay_url, err=err)
+
+
+@app.route("/wallet/pay/qr/<order_no>")
+@login_required
+def pay_qr(order_no):
+    """输出充值支付二维码 PNG。"""
+    db = get_db()
+    topup = db.execute("SELECT * FROM wallet_topups WHERE order_no=? AND user_id=?",
+                       (order_no, g.user["id"])).fetchone()
+    if topup is None:
+        abort(404)
+    cfg = payment_config()
+    if cfg.get("test_mode"):
+        text = url_for("pay_mock", order_no=order_no, _external=True)
+    else:
+        # 从会话/订单记录里取二维码内容：这里以订单号存于 flash 之外，重新下单获取。
+        # 真实渠道下二维码内容由 pay_checkout 生成并短存于 session，避免重复请求网关。
+        text = session.get("pay_qr_{}".format(order_no), "")
+    if not text:
+        abort(404)
+    return Response(payment.make_qr_png(text), mimetype="image/png")
+
+
+@app.route("/wallet/pay/mock/<order_no>", methods=["GET", "POST"])
+@login_required
+def pay_mock(order_no):
+    """测试模式：模拟扫码支付确认，把充值订单标记为已支付并到账。"""
+    db = get_db()
+    topup = db.execute("SELECT * FROM wallet_topups WHERE order_no=? AND user_id=?",
+                       (order_no, g.user["id"])).fetchone()
+    if topup is None:
+        abort(404)
+    if request.method == "POST":
+        if topup["status"] != "paid":
+            _mark_topup_paid(db, topup, trade_no="MOCK" + secrets.token_hex(6).upper())
+        return redirect(url_for("recharge_done", order_no=order_no))
+    return render_template("pay_mock.html", topup=topup)
+
+
+def _mark_topup_paid(db, topup, trade_no=""):
+    """把一个充值订单标记为已支付并给钱包入账（幂等）。"""
+    if topup["status"] == "paid":
+        return False
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    db.execute("UPDATE wallet_topups SET status='paid', trade_no=?, paid_at=? WHERE id=?",
+               (trade_no, now, topup["id"]))
+    add_money(db, topup["user_id"], topup["amount_cents"], "recharge",
+              "钱包充值 #{}".format(topup["order_no"]), "topup:{}".format(topup["order_no"]))
+    db.commit()
+    return True
+
+
+@app.route("/wallet/pay/done/<order_no>")
+@login_required
+def recharge_done(order_no):
+    """充值完成页：轮询订单状态，展示到账结果。"""
+    db = get_db()
+    topup = db.execute("SELECT * FROM wallet_topups WHERE order_no=? AND user_id=?",
+                       (order_no, g.user["id"])).fetchone()
+    if topup is None:
+        abort(404)
+    return render_template("recharge_done.html", topup=topup)
+
+
+@app.route("/wallet/pay/status/<order_no>")
+@login_required
+def pay_status(order_no):
+    """前端轮询：返回充值订单当前状态。"""
+    db = get_db()
+    topup = db.execute("SELECT status FROM wallet_topups WHERE order_no=? AND user_id=?",
+                       (order_no, g.user["id"])).fetchone()
+    if topup is None:
+        return jsonify(ok=False), 404
+    return jsonify(ok=True, status=topup["status"])
+
+
+@app.route("/pay/notify/wechat", methods=["POST"])
+def notify_wechat():
+    """微信支付异步回调：验签后入账，返回微信要求的 XML。"""
+    xml_body = request.get_data(as_text=True)
+    # payment 模块不直接读站点配置，这里用 app 侧配置复验签名。
+    cfg = payment_config()
+    data = payment.wx_verify_notify(cfg, xml_body)
+    ok_xml = "<xml><return_code><![CDATA[SUCCESS]]></return_code><return_msg><![CDATA[OK]]></return_msg></xml>"
+    fail_xml = "<xml><return_code><![CDATA[FAIL]]></return_code><return_msg><![CDATA[签名失败]]></return_msg></xml>"
+    if not data or data.get("result_code") != "SUCCESS":
+        return fail_xml
+    out_trade_no = data.get("out_trade_no", "")
+    db = get_db()
+    topup = db.execute("SELECT * FROM wallet_topups WHERE order_no=?", (out_trade_no,)).fetchone()
+    if topup and topup["status"] != "paid":
+        # 校验金额一致，防止篡改。
+        if int(data.get("total_fee", 0)) == topup["amount_cents"]:
+            _mark_topup_paid(db, topup, trade_no=data.get("transaction_id", ""))
+    return ok_xml
+
+
+@app.route("/pay/notify/alipay", methods=["POST", "GET"])
+def notify_alipay():
+    """支付宝异步回调：验签后入账，返回 'success'。"""
+    cfg = payment_config()
+    data = payment.ali_verify_notify(cfg, request.form.to_dict())
+    if not data or data.get("trade_status") not in ("TRADE_SUCCESS", "TRADE_FINISHED"):
+        return "failure"
+    out_trade_no = data.get("out_trade_no", "")
+    db = get_db()
+    topup = db.execute("SELECT * FROM wallet_topups WHERE order_no=?", (out_trade_no,)).fetchone()
+    if topup and topup["status"] != "paid":
+        try:
+            if abs(float(data.get("total_amount", 0)) * 100 - topup["amount_cents"]) < 1:
+                _mark_topup_paid(db, topup, trade_no=data.get("trade_no", ""))
+        except (ValueError, TypeError):
+            pass
+    return "success"
 
 
 @app.route("/points/claim", methods=["POST"])
@@ -3249,6 +3536,56 @@ def _save_store_fields(gid, quiet=False):
     return True
 
 
+# ---------------------------------------------------------------- 开发者财务 / 提现
+@app.route("/partner/finance")
+@login_required
+def partner_finance():
+    """开发者财务：分成收入明细、可提现余额、提现申请记录。"""
+    db = get_db()
+    shares = db.execute(
+        "SELECT * FROM revenue_shares WHERE developer_id=? ORDER BY id DESC LIMIT 50",
+        (g.user["id"],)).fetchall()
+    payouts = db.execute(
+        "SELECT * FROM payout_requests WHERE user_id=? ORDER BY id DESC LIMIT 20",
+        (g.user["id"],)).fetchall()
+    total_share = db.execute(
+        "SELECT COALESCE(SUM(share_cents),0) FROM revenue_shares WHERE developer_id=?",
+        (g.user["id"],)).fetchone()[0]
+    withdrawn = db.execute(
+        "SELECT COALESCE(SUM(amount_cents),0) FROM payout_requests WHERE user_id=? AND status IN ('approved','paid')",
+        (g.user["id"],)).fetchone()[0]
+    return render_template(
+        "partner/finance.html", money=money_balance(db, g.user["id"]), shares=shares, payouts=payouts,
+        total_share=total_share, withdrawn=withdrawn, rate=revenue_rate())
+
+
+@app.route("/partner/finance/payout", methods=["POST"])
+@login_required
+def partner_payout_apply():
+    """开发者提交提现申请：金额不超过可用余额，冻结等待管理员审核。"""
+    db = get_db()
+    try:
+        amount = int(round(float(request.form.get("amount", "0")) * 100))
+    except (ValueError, TypeError):
+        amount = 0
+    channel = request.form.get("channel", "alipay")
+    account = (request.form.get("account") or "").strip()
+    real_name = (request.form.get("real_name") or "").strip()
+    if amount < 100:
+        flash("提现金额至少 1 元。", "error")
+    elif amount > money_balance(db, g.user["id"]):
+        flash("提现金额不能超过可用余额。", "error")
+    elif not account or not real_name:
+        flash("请填写收款账号和真实姓名。", "error")
+    else:
+        db.execute(
+            "INSERT INTO payout_requests (user_id, amount_cents, channel, account, real_name) VALUES (?,?,?,?,?)",
+            (g.user["id"], amount, channel, account, real_name))
+        db.commit()
+        flash("提现申请已提交，等待管理员审核。", "success")
+    return redirect(url_for("partner_finance"))
+
+
 @app.route("/partner")
 @login_required
 def partner_dashboard():
@@ -3259,7 +3596,7 @@ def partner_dashboard():
     apps = [game_view(r) for r in rows]
     news = [
         ("2026-11-22", "开发者身份需要审核", "开发者注册后由管理员审核，个人开发者绑定 YQZXOJ ID；团队需要至少两名个人开发者。"),
-        ("2026-11-21", "商店作品全部免费", "点数只用于点数商店里的装饰。游戏和软件获取不再消耗点数。"),
+        ("2026-11-21", "作品可以定价销售", "在「定价」页设置售价，玩家用钱包余额购买，你可获得分成并在「财务」页提现。"),
         ("2026-11-10", "商店展示页可以编辑", "在「商店页面」里修改简介、标签、系统需求和预览。"),
     ]
     developers = _user_developers(only_approved=False)
@@ -3847,7 +4184,10 @@ def partner_app_pricing(gid):
     """
     gm = get_owned_game(gid)
     if request.method == "POST":
-        price = max(0, request.form.get("price", type=int) or 0)
+        try:
+            price = max(0, int(round(float(request.form.get("price", "0")) * 100)))
+        except (ValueError, TypeError):
+            price = 0
         discount = min(90, max(0, request.form.get("discount", type=int) or 0))
         get_db().execute("UPDATE games SET price_cents=?, discount=? WHERE id=?", (price, discount, gid))
         get_db().commit()
@@ -5358,6 +5698,7 @@ def _client_profile(db, user):
         "exp": int(user["exp"] if "exp" in user.keys() else 0),
         "exp_per_level": points_rules()["exp_per_level"],
         "points": int(user["wallet_cents"] or 0),
+        "money_cents": int(user["money_cents"] if "money_cents" in user.keys() else 0),
         "claimed_today": _claimed_today(db, user["id"]),
     }
 
@@ -5379,7 +5720,7 @@ def _store_card(gm, owned):
         "name": gm["name"],
         "developer": gm["developer"],
         "short_desc": gm["short_desc"],
-        "price_text": "即将推出" if gm["coming_soon"] else fmt_price(gm["final_cents"]),
+        "price_text": "即将推出" if gm["coming_soon"] else (fmt_money(gm["final_cents"]) if gm["final_cents"] > 0 else "免费"),
         "discount": gm["discount"],
         "review": gm["review_text"],
         "coming_soon": bool(gm["coming_soon"]),
@@ -6054,6 +6395,21 @@ def admin_settings():
             set_setting("point_picks", json.dumps(picks, ensure_ascii=False))
             set_setting("shop_featured", json.dumps(featured, ensure_ascii=False))
             flash("点数商店推荐已保存。", "success")
+        elif action == "save_payment":
+            cfg = payment_config()
+            for field in ("wechat_mchid", "wechat_appid", "wechat_key", "wechat_notify",
+                          "alipay_appid", "alipay_private_key", "alipay_public_key", "alipay_notify"):
+                cfg[field] = (request.form.get(field) or "").strip()
+            cfg["wechat_enabled"] = 1 if request.form.get("wechat_enabled") else 0
+            cfg["alipay_enabled"] = 1 if request.form.get("alipay_enabled") else 0
+            cfg["test_mode"] = 1 if request.form.get("test_mode") else 0
+            set_setting("payment_config", json.dumps(cfg, ensure_ascii=False))
+            try:
+                rate = int(request.form.get("revenue_share", "70"))
+                set_setting("revenue_share", str(max(0, min(100, rate))))
+            except (ValueError, TypeError):
+                pass
+            flash("支付配置与分成比例已保存。", "success")
         db.commit()
         return redirect(url_for("admin_settings"))
 
@@ -6077,7 +6433,7 @@ def admin_settings():
         "admin/settings.html", sections=sections, theme=theme, flags=flags,
         permission_flags=PERMISSION_FLAGS, rules=rules, default_rules=DEFAULT_POINTS_RULES,
         point_picks=get_setting("point_picks", ""), shop_featured=get_setting("shop_featured", ""),
-        all_items=all_items)
+        all_items=all_items, pay_config=payment_config(), revenue_share=revenue_rate())
 
 
 @app.route("/admin/users")
@@ -6429,6 +6785,67 @@ def admin_orders():
     orders = get_db().execute(
         "SELECT o.*, u.username, u.nickname FROM orders o JOIN users u ON u.id=o.user_id ORDER BY o.id DESC").fetchall()
     return render_template("admin/orders.html", orders=orders)
+
+
+@app.route("/admin/topups")
+@admin_required
+def admin_topups():
+    """充值订单管理：查看所有钱包充值记录与状态。"""
+    rows = get_db().execute(
+        "SELECT t.*, u.username, u.nickname FROM wallet_topups t JOIN users u ON u.id=t.user_id "
+        "ORDER BY t.id DESC").fetchall()
+    total = sum(r["amount_cents"] for r in rows if r["status"] == "paid")
+    return render_template("admin/topups.html", topups=rows, total_paid=total)
+
+
+@app.route("/admin/payouts")
+@admin_required
+def admin_payouts():
+    """提现审核：列出开发者提现申请。"""
+    status = (request.args.get("status") or "").strip()
+    sql = "SELECT p.*, u.username, u.nickname FROM payout_requests p JOIN users u ON u.id=p.user_id"
+    args = []
+    if status in ("pending", "approved", "paid", "rejected"):
+        sql += " WHERE p.status=?"
+        args.append(status)
+    sql += " ORDER BY p.id DESC"
+    rows = get_db().execute(sql, args).fetchall()
+    pending_count = get_db().execute(
+        "SELECT COUNT(*) FROM payout_requests WHERE status='pending'").fetchone()[0]
+    return render_template("admin/payouts.html", payouts=rows, status=status, pending_count=pending_count)
+
+
+@app.route("/admin/payouts/<int:pid>/<action>", methods=["POST"])
+@admin_required
+def admin_payout_action(pid, action):
+    """审核提现：approve 通过、reject 驳回、paid 标记已打款（扣减余额）。"""
+    db = get_db()
+    row = db.execute("SELECT * FROM payout_requests WHERE id=?", (pid,)).fetchone()
+    if row is None:
+        abort(404)
+    note = (request.form.get("note") or "").strip()
+    if action == "approve" and row["status"] == "pending":
+        db.execute("UPDATE payout_requests SET status='approved', review_note=?, reviewed_at=datetime('now','localtime') WHERE id=?",
+                   (note, pid))
+        flash("提现申请已通过，请线下打款后标记为已打款。", "success")
+    elif action == "reject" and row["status"] == "pending":
+        db.execute("UPDATE payout_requests SET status='rejected', review_note=?, reviewed_at=datetime('now','localtime') WHERE id=?",
+                   (note or "不符合提现要求", pid))
+        flash("提现申请已驳回。", "success")
+    elif action == "paid" and row["status"] in ("pending", "approved"):
+        # 扣减开发者余额并记一笔提现流水；避免重复打款扣两次。
+        if money_balance(db, row["user_id"]) >= row["amount_cents"]:
+            add_money(db, row["user_id"], -row["amount_cents"], "withdraw",
+                      "提现打款 #{}".format(pid), "payout:{}".format(pid))
+            db.execute("UPDATE payout_requests SET status='paid', review_note=?, reviewed_at=datetime('now','localtime') WHERE id=?",
+                       (note, pid))
+            flash("已标记为打款完成，余额已扣除。", "success")
+        else:
+            flash("开发者余额不足，无法标记打款。", "error")
+    else:
+        flash("该状态无法执行此操作。", "error")
+    db.commit()
+    return redirect(url_for("admin_payouts", status=request.args.get("status", "")))
 
 
 @app.route("/admin/keys")

@@ -25,9 +25,9 @@
       </div>
       <div class="order_meta">
         <div class="order_names">{% for it in order_items %}{{ it.game_name }}{% if not loop.last %}、{% endif %}{% endfor %}</div>
-        <div class="order_date">{{ o.created_at[:16] }} · {{ '点数支付' if o.payment_method=='points' else ('激活码兑换' if o.payment_method=='cdkey' else o.payment_method) }}</div>
+        <div class="order_date">{{ o.created_at[:16] }} · {{ '钱包支付' if o.payment_method=='wallet' else ('免费获取' if o.payment_method=='free' else ('点数支付(历史)' if o.payment_method=='points' else o.payment_method)) }}</div>
       </div>
-      <div class="order_amount">{{ fmt_price(o.total_cents) }}</div>
+      <div class="order_amount">{{ fmt_money(o.total_cents) if o.total_cents > 0 else '免费' }}</div>
     </div>
   </a>
   {% else %}

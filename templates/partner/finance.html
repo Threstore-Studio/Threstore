@@ -1,0 +1,88 @@
+{% extends "partner_base.html" %}
+{% block title %}财务 - YQZXHUB NEXT 开发者门户{% endblock %}
+{% block content %}
+<div class="app_page_head">
+  <div>
+    <div class="eyebrow">FINANCE / 财务中心</div>
+    <h1>收入与提现</h1>
+    <p class="muted">作品销售收入的 {{ rate }}% 归开发者所有，可申请提现到支付宝或银行卡。</p>
+  </div>
+</div>
+
+<div class="fin_cards">
+  <div class="fin_card primary">
+    <div class="fin_card_label">可提现余额</div>
+    <div class="fin_card_value">{{ fmt_money(money) }}</div>
+    <div class="fin_card_sub">销售分成累计 {{ fmt_money(total_share) }} · 已提现 {{ fmt_money(withdrawn) }}</div>
+  </div>
+  <div class="fin_card">
+    <div class="fin_card_label">分成比例</div>
+    <div class="fin_card_value">{{ rate }}%</div>
+    <div class="fin_card_sub">由管理员在站点设置中配置</div>
+  </div>
+  <div class="fin_card">
+    <div class="fin_card_label">分成记录</div>
+    <div class="fin_card_value">{{ shares|length }}</div>
+    <div class="fin_card_sub">最近 50 笔</div>
+  </div>
+</div>
+
+<section class="fin_section">
+  <h2>申请提现</h2>
+  <form method="post" action="{{ url_for('partner_payout_apply') }}" class="fin_form">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <div class="fin_form_row">
+      <label>提现金额（元）<input type="number" name="amount" min="1" max="{{ money / 100 }}" step="0.01" required placeholder="不超过可提现余额"></label>
+      <label>收款方式
+        <select name="channel"><option value="alipay">支付宝</option><option value="bank">银行卡</option><option value="wechat">微信零钱</option></select>
+      </label>
+      <label>收款账号<input type="text" name="account" required placeholder="支付宝账号 / 银行卡号"></label>
+      <label>真实姓名<input type="text" name="real_name" required placeholder="与收款账户一致"></label>
+    </div>
+    <button class="btn_white" type="submit">提交提现申请</button>
+    <p class="muted">提现申请提交后由管理员审核打款，审核期间金额不会被再次扣除，请避免重复申请。</p>
+  </form>
+</section>
+
+<section class="fin_section">
+  <h2>销售分成明细</h2>
+  {% if shares %}
+  <table class="fin_table">
+    <thead><tr><th>时间</th><th>作品</th><th>订单号</th><th>销售额</th><th>比例</th><th>我的分成</th></tr></thead>
+    <tbody>
+      {% for s in shares %}
+      <tr>
+        <td>{{ s.created_at[:16] }}</td>
+        <td>{{ s.game_name }}</td>
+        <td>{{ s.order_no }}</td>
+        <td>{{ fmt_money(s.gross_cents) }}</td>
+        <td>{{ s.rate }}%</td>
+        <td class="fin_plus">+{{ fmt_money(s.share_cents) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">还没有销售分成。为作品定价后，玩家购买时你会自动获得分成。</p>{% endif %}
+</section>
+
+<section class="fin_section">
+  <h2>提现记录</h2>
+  {% if payouts %}
+  <table class="fin_table">
+    <thead><tr><th>申请时间</th><th>金额</th><th>收款方式</th><th>账号</th><th>状态</th><th>审核备注</th></tr></thead>
+    <tbody>
+      {% for p in payouts %}
+      <tr>
+        <td>{{ p.created_at[:16] }}</td>
+        <td>{{ fmt_money(p.amount_cents) }}</td>
+        <td>{{ {'alipay':'支付宝','bank':'银行卡','wechat':'微信零钱'}.get(p.channel, p.channel) }}</td>
+        <td>{{ p.account }}</td>
+        <td><span class="fin_status s_{{ p.status }}">{{ {'pending':'待审核','approved':'已通过','paid':'已打款','rejected':'已驳回'}.get(p.status, p.status) }}</span></td>
+        <td>{{ p.review_note or '—' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">暂无提现记录。</p>{% endif %}
+</section>
+{% endblock %}

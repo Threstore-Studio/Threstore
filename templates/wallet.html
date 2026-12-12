@@ -1,27 +1,74 @@
 {% extends "base.html" %}
-{% block title %}点数账户 - YQZXHUB NEXT{% endblock %}
+{% block title %}我的钱包 - YQZXHUB NEXT{% endblock %}
 {% block body_class %}wallet_page{% endblock %}
 {% block content %}
-<div class="page_header"><h1>点数账户</h1><p>购买游戏和兑换装饰都使用点数。</p></div>
+<div class="page_header"><h1>我的钱包</h1><p>余额用于购买游戏与追加内容；点数通过签到与社区互动获得，仅用于兑换装饰品。</p></div>
 <div class="wallet_container">
-  <div class="wallet_balance">
-    <h2>当前点数</h2>
-    <div class="balance_amount">{{ '{:,}'.format(g.user['wallet_cents']) }} 点</div>
+
+  {# ---------------- 人民币钱包（主角） ---------------- #}
+  <section class="wd_money_card">
+    <div class="wd_money_head">
+      <div>
+        <div class="wd_eyebrow">WALLET BALANCE / 钱包余额</div>
+        <h2>可用余额</h2>
+      </div>
+      <a class="btn_white" href="{{ url_for('recharge') }}">充值</a>
+    </div>
+    <div class="wd_money_amount">{{ fmt_money(money) }}</div>
+    <div class="wd_money_actions">
+      <a class="btn_ghost" href="{{ url_for('recharge') }}">充值记录</a>
+      <a class="btn_ghost" href="{{ url_for('orders_history') }}">购买历史</a>
+      {% if g.user.is_admin %}<a class="btn_ghost" href="{{ url_for('admin_orders') }}">全站订单</a>{% endif %}
+    </div>
+  </section>
+
+  {# ---------------- 资金流水 ---------------- #}
+  <section class="wallet_history">
+    <h2>资金流水</h2>
+    {% if txns %}
+    <table class="transactions_table">
+      <thead><tr><th>时间</th><th>说明</th><th>类型</th><th>金额</th><th>余额</th></tr></thead>
+      <tbody>
+        {% for row in txns %}
+        <tr>
+          <td>{{ row.created_at[:16] }}</td>
+          <td>{{ row.note }}</td>
+          <td><span class="wd_kind wd_kind_{{ row.kind }}">{{ {'recharge':'充值','purchase':'消费','revenue':'分成','withdraw':'提现','refund':'退款'}.get(row.kind, row.kind) }}</span></td>
+          <td class="{{ 'wd_plus' if row.amount_cents > 0 else 'wd_minus' }}">{{ '{:+,}'.format(row.amount_cents / 100) }}</td>
+          <td>{{ fmt_money(row.balance_after) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p>暂无资金流水。充值后即可在此查看每一笔收支。</p>
+    {% endif %}
+  </section>
+
+  {# ---------------- 点数账户（次要） ---------------- #}
+  <section class="wd_points_card">
+    <div class="wd_money_head">
+      <div>
+        <div class="wd_eyebrow">POINTS / 点数账户</div>
+        <h2>我的点数</h2>
+      </div>
+      <a class="btn_ghost" href="{{ url_for('points_shop') }}">前往点数商店</a>
+    </div>
+    <div class="wd_points_amount">{{ '{:,}'.format(g.user['wallet_cents']) }} <small>点</small></div>
     <div class="wallet_level">
       <span class="sp_level_progress_badge" style="background: {{ level_color }}">LV.{{ level }}</span>
       <span class="hint">{{ exp }} 经验 · 再获 {{ [rules.exp_per_level - (exp % rules.exp_per_level), 0]|max }} 经验升级</span>
     </div>
     <div class="wallet_level_bar"><i style="width: {{ (level_progress * 100)|round|int }}%"></i></div>
     <div class="wallet_actions">
-      <a class="btn_white" href="{{ url_for('points_shop') }}">点数商店</a>
       <a class="btn_ghost" href="{{ url_for('redeem') }}">兑换激活码</a>
-      <a class="btn_ghost" href="{{ url_for('orders_history') }}">购买历史</a>
     </div>
-  </div>
+  </section>
 
-  <div class="wallet_recharge">
+  {# ---------------- 签到 ---------------- #}
+  <section class="wallet_recharge">
     <h2>每日签到</h2>
-    <p>每天首次登录 +{{ rules.login }} 点；签到 +{{ rules.signin }} 点 / +{{ rules.exp_signin }} 经验，连续签到额外 +{{ rules.signin_streak }} 点 / +{{ rules.exp_signin_streak }} 经验。发评论 +{{ rules.review }} 点，社区发文 +{{ rules.topic }} 点，应用被下载开发者得 +{{ rules.download_dev }} 点。</p>
+    <p>点数可通过签到与社区互动获得：每天首次登录 +{{ rules.login }} 点；签到 +{{ rules.signin }} 点 / +{{ rules.exp_signin }} 经验，连续签到额外 +{{ rules.signin_streak }} 点 / +{{ rules.exp_signin_streak }} 经验。发评论 +{{ rules.review }} 点，社区发文 +{{ rules.topic }} 点，应用被下载开发者得 +{{ rules.download_dev }} 点。</p>
     {% if streak > 1 %}<p class="hint">已连续签到 {{ streak }} 天，继续保持！</p>{% endif %}
     {% if claimed_today %}
     <p>今天已经签到。</p>
@@ -31,9 +78,10 @@
       <button type="submit" class="btn_green">签到，领取 {{ rules.signin }} 点</button>
     </form>
     {% endif %}
-  </div>
+  </section>
 
-  <div class="wallet_history">
+  {# ---------------- 已兑换装饰 ---------------- #}
+  <section class="wallet_history">
     <h2>已兑换的装饰</h2>
     {% if owned_items %}
     <div class="points_home_grid">
@@ -47,9 +95,10 @@
     {% else %}
     <p>还没有兑换物品。</p>
     {% endif %}
-  </div>
+  </section>
 
-  <div class="wallet_history">
+  {# ---------------- 点数记录 ---------------- #}
+  <section class="wallet_history">
     <h2>点数记录</h2>
     {% if log %}
     <table class="transactions_table">
@@ -67,20 +116,22 @@
     {% else %}
     <p>暂无点数记录。</p>
     {% endif %}
-  </div>
+  </section>
 
-  <div class="wallet_history">
+  {# ---------------- 游戏订单 ---------------- #}
+  <section class="wallet_history">
     <h2>游戏订单</h2>
     {% if history %}
     <table class="transactions_table">
-      <thead><tr><th>订单号</th><th>日期</th><th>游戏</th><th>点数</th></tr></thead>
+      <thead><tr><th>订单号</th><th>日期</th><th>游戏</th><th>金额</th><th>支付方式</th></tr></thead>
       <tbody>
         {% for o in history %}
         <tr>
-          <td>#{{ o.id }}</td>
+          <td><a href="{{ url_for('order_detail', oid=o.id) }}">#{{ o.order_no or o.id }}</a></td>
           <td>{{ o.created_at[:16] }}</td>
           <td>{{ o.names|join('、') }}</td>
-          <td>{{ fmt_price(o.total_cents) }}</td>
+          <td>{{ fmt_money(o.total_cents) }}</td>
+          <td>{{ {'wallet':'钱包余额','free':'免费','points':'点数(历史)'}.get(o.payment_method, o.payment_method) }}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -88,6 +139,6 @@
     {% else %}
     <p>暂无游戏订单。</p>
     {% endif %}
-  </div>
+  </section>
 </div>
 {% endblock %}

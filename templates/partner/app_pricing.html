@@ -12,13 +12,13 @@
           <div class="price_preview_label">当前商店售价</div>
           <div class="price_preview_value">
             {% if game.coming_soon %}<span class="muted">即将推出</span>
-            {% elif game.discount %}<span class="orig">{{ fmt_price(game.price_cents) }}</span> <span class="final">{{ fmt_price(game.final_cents) }}</span> <span class="disc_badge">-{{ game.discount }}%</span>
-            {% else %}<span class="final">{{ fmt_price(game.final_cents) }}</span>{% endif %}
+            {% elif game.discount %}<span class="orig">{{ fmt_money(game.price_cents) }}</span> <span class="final">{{ fmt_money(game.final_cents) }}</span> <span class="disc_badge">-{{ game.discount }}%</span>
+            {% else %}<span class="final">{{ fmt_money(game.final_cents) }}</span>{% endif %}
           </div>
         </div>
         <div class="field">
-          <label>基础点数</label>
-          <input type="number" name="price" step="1" min="0" value="{{ game.price_cents }}">
+          <label>售价（元）</label>
+          <input type="number" name="price" step="0.01" min="0" value="{{ game.price_cents / 100 }}">
           <p class="hint">设为 0 表示免费开玩。</p>
         </div>
         <div class="field">

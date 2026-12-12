@@ -1,0 +1,33 @@
+{% extends "admin_base.html" %}
+{% block title %}提现审核 - 管理控制台{% endblock %}
+{% block content %}
+<div class="admin_head"><h1>提现审核</h1><p>待审核 <b>{{ pending_count }}</b> 笔 · 审核通过后请线下打款，再标记「已打款」扣除开发者余额</p></div>
+<div class="admin_filter">
+  <a href="{{ url_for('admin_payouts') }}" class="{% if not status %}active{% endif %}">全部</a>
+  <a href="{{ url_for('admin_payouts', status='pending') }}" class="{% if status=='pending' %}active{% endif %}">待审核</a>
+  <a href="{{ url_for('admin_payouts', status='approved') }}" class="{% if status=='approved' %}active{% endif %}">已通过</a>
+  <a href="{{ url_for('admin_payouts', status='paid') }}" class="{% if status=='paid' %}active{% endif %}">已打款</a>
+  <a href="{{ url_for('admin_payouts', status='rejected') }}" class="{% if status=='rejected' %}active{% endif %}">已驳回</a>
+</div>
+<div class="admin_card">
+  {% if payouts %}
+    {% for p in payouts %}
+    <div class="payout_row">
+      <div class="payout_info">
+        <div><b>{{ p.nickname }}（{{ p.username }}）</b> 申请提现 <b>{{ fmt_money(p.amount_cents) }}</b></div>
+        <div class="hint">{{ {'alipay':'支付宝','bank':'银行卡','wechat':'微信零钱'}.get(p.channel, p.channel) }} · {{ p.account }} · 收款人 {{ p.real_name }} · 申请于 {{ p.created_at[:16] }}</div>
+        <div class="hint">状态：<span class="fin_status s_{{ p.status }}">{{ {'pending':'待审核','approved':'已通过','paid':'已打款','rejected':'已驳回'}.get(p.status, p.status) }}</span>{% if p.review_note %} · 备注：{{ p.review_note }}{% endif %}</div>
+      </div>
+      <div class="payout_actions">
+        {% if p.status == 'pending' %}
+        <form method="post" action="{{ url_for('admin_payout_action', pid=p.id, action='approve', status=status) }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="text" name="note" placeholder="备注(可选)"><button class="btn_sm primary">通过</button></form>
+        <form method="post" action="{{ url_for('admin_payout_action', pid=p.id, action='reject', status=status) }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="text" name="note" placeholder="驳回原因"><button class="btn_sm">驳回</button></form>
+        {% elif p.status == 'approved' %}
+        <form method="post" action="{{ url_for('admin_payout_action', pid=p.id, action='paid', status=status) }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="text" name="note" placeholder="打款备注(可选)"><button class="btn_sm primary">标记已打款</button></form>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}<p class="hint">该状态下暂无提现申请。</p>{% endif %}
+</div>
+{% endblock %}

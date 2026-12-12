@@ -3,7 +3,7 @@
 {% block content %}
 <div class="admin_page_head">
   <h1>站点设置</h1>
-  <p>统一配置首页页面布局、整站视觉样式、功能权限开关、积分经验规则与点数商店推荐。</p>
+  <p>统一配置首页布局、视觉样式、权限开关、积分规则、点数商店推荐，以及支付网关与开发者分成。</p>
 </div>
 
 {% macro card(title, subtitle) %}
@@ -123,6 +123,38 @@
   <p class="hint">点数商店暂无物品，请先在「点数商店」中添加。</p>
   {% endif %}
   <div class="form_actions"><button type="submit" class="btn_sm primary">保存推荐</button></div>
+</form>
+{% endcall %}
+
+{# ---------- 支付网关与分成 ---------- #}
+{% call card('支付网关与分成', '配置微信/支付宝商户信息；测试模式开启时无需真实商户号即可演示充值到账') %}
+<form method="post" class="set_form">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <input type="hidden" name="action" value="save_payment">
+  <div class="perm_grid">
+    <label class="perm_item"><input type="checkbox" name="wechat_enabled" {% if pay_config.wechat_enabled %}checked{% endif %}><span class="switch_ui"></span><span class="perm_label">启用微信支付</span></label>
+    <label class="perm_item"><input type="checkbox" name="alipay_enabled" {% if pay_config.alipay_enabled %}checked{% endif %}><span class="switch_ui"></span><span class="perm_label">启用支付宝</span></label>
+    <label class="perm_item"><input type="checkbox" name="test_mode" {% if pay_config.test_mode %}checked{% endif %}><span class="switch_ui"></span><span class="perm_label">测试模式（模拟支付）</span></label>
+  </div>
+  <div class="pay_cfg_grid">
+    <div class="pay_cfg_col">
+      <h3>微信支付（Native 扫码 / v2）</h3>
+      <label>商户号 mch_id<input type="text" name="wechat_mchid" value="{{ pay_config.wechat_mchid }}" placeholder="例：1900000001"></label>
+      <label>AppID<input type="text" name="wechat_appid" value="{{ pay_config.wechat_appid }}" placeholder="公众号/开放平台 AppID"></label>
+      <label>API 密钥<input type="text" name="wechat_key" value="{{ pay_config.wechat_key }}" placeholder="商户 API 密钥"></label>
+      <label>回调地址<input type="text" name="wechat_notify" value="{{ pay_config.wechat_notify }}" placeholder="留空则自动使用本站 /pay/notify/wechat"></label>
+    </div>
+    <div class="pay_cfg_col">
+      <h3>支付宝（当面付）</h3>
+      <label>AppID<input type="text" name="alipay_appid" value="{{ pay_config.alipay_appid }}" placeholder="例：2021000000000000"></label>
+      <label>应用私钥<input type="text" name="alipay_private_key" value="{{ pay_config.alipay_private_key }}" placeholder="RSA2 应用私钥（PEM 或 base64）"></label>
+      <label>支付宝公钥<input type="text" name="alipay_public_key" value="{{ pay_config.alipay_public_key }}" placeholder="用于验签的支付宝公钥"></label>
+      <label>回调地址<input type="text" name="alipay_notify" value="{{ pay_config.alipay_notify }}" placeholder="留空则自动使用本站 /pay/notify/alipay"></label>
+    </div>
+  </div>
+  <label class="wide">开发者分成比例（%）<input type="number" name="revenue_share" min="0" max="100" value="{{ revenue_share }}" style="max-width:120px"></label>
+  <p class="hint">真实收款需管理员填写商户信息并关闭测试模式；密钥仅保存在服务端配置，不会下发到浏览器。</p>
+  <div class="form_actions"><button type="submit" class="btn_sm primary">保存支付配置</button></div>
 </form>
 {% endcall %}
 

@@ -469,3 +469,27 @@ h2 { font-size: 15px; font-weight: 500; color: var(--text-bright); margin-bottom
 .picks_tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .pick_tag { background: #2a2a2a; border: 1px solid #444; color: #ccc; border-radius: 6px; padding: 4px 9px; font: 11px monospace; cursor: pointer; }
 .pick_tag:hover { background: #fff; color: #111; }
+
+/* ============================================================
+   支付配置 / 充值 / 提现审核
+   ============================================================ */
+.pay_cfg_grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 900px) { .pay_cfg_grid { grid-template-columns: 1fr; } }
+.pay_cfg_col h3 { color: #fff; font-size: 13px; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.pay_cfg_col label { display: flex; flex-direction: column; gap: 5px; color: var(--text-dim); font-size: 11px; margin-bottom: 10px; }
+.pay_cfg_col input { background: var(--grad-input); border: 1px solid var(--border); color: var(--text-bright); border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 12px; }
+.fin_status { font-size: 11px; padding: 2px 8px; border-radius: 6px; background: #333; color: #ccc; white-space: nowrap; }
+.fin_status.s_paid, .fin_status.s_approved { background: #e8e8e8; color: #111; font-weight: 700; }
+.fin_status.s_pending { background: #4a4a4a; color: #fff; }
+.fin_status.s_rejected { background: #5a2a2a; color: #f0b0b0; }
+.admin_filter { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.admin_filter a { padding: 6px 14px; border: 1px solid var(--border); border-radius: 8px; color: #bbb; font-size: 12px; }
+.admin_filter a.active, .admin_filter a:hover { background: #fff; color: #111; border-color: #fff; }
+.payout_row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 16px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.payout_row:last-child { border-bottom: none; }
+.payout_info { flex: 1; min-width: 240px; color: var(--text-bright); font-size: 13px; }
+.payout_info b { color: #fff; }
+.payout_info .hint { margin-top: 6px; }
+.payout_actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.payout_actions form { display: flex; gap: 6px; align-items: center; }
+.payout_actions input[type="text"] { background: var(--grad-input); border: 1px solid var(--border); color: var(--text-bright); border-radius: 7px; padding: 7px 9px; font: inherit; font-size: 11px; width: 130px; }

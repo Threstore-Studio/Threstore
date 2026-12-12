@@ -195,3 +195,23 @@
 - **玩家互动**：个人主页「荣誉墙」（等级经验+全站排名、解锁成就、装饰收藏、作品数、评测数）。
 - **UI（MONO 单色画廊）**：新增 `static/css/mono-ui.css` 覆盖层——统一黑白强对比实心白按钮 + hover 反相、编辑感 eyebrow/编号标题、点阵纹理背景、卡片细描边、类别瓷砖与主视觉强制灰度化；与 Steam 蓝、WeGame、TapTap 形成差异。base.html 引入（store v25 / mono v2）。
 - **验证**：`test_shop.py` 全绿——付费购买扣款 15920 点、订单号/明细/入库、免费领取、激活码兑换（有效/重复/无效）、订单页 200、各新板块渲染；Playwright 截图确认首页/详情/库/兑换/订单/钱包 UI。交付库保持空库。
+
+---
+
+## 追加：真正商业化游戏商店 —— 人民币钱包 + 真实支付网关 + 开发者分成提现（双货币体系）
+
+- **需求转向**：用户明确此前「用点数买游戏」不符合预期，改为真正的商业化商店——用人民币支付、有钱包充值/余额、点数只用于装饰。方案已与用户确认：点数保留仅用于装饰兑换、充值走管理员配置的真实商户号、做开发者分成与提现。
+- **双货币体系**：
+  - 新增 `users.money_cents`（人民币余额，单位分），与点数 `wallet_cents` 完全独立；旧库自动迁移补列。
+  - 新增表：`wallet_topups`（充值订单）、`wallet_txns`（资金流水）、`payout_requests`（提现申请）、`revenue_shares`（销售分成明细）。
+  - 新增 `fmt_money()`（分→¥X.XX）、`money_balance()`、`add_money()`（改余额+写流水）、`revenue_rate()`、`payment_config()` 工具函数。
+  - 站点设置新增 `payment_config`（商户配置）与 `revenue_share`（默认 70%）两项。
+- **真实支付网关**（新增 `payment.py`）：
+  - 微信支付 v2 Native 扫码：MD5 签名、统一下单、回调验签；支付宝当面付：RSA2 签名、precreate、回调验签（依赖 requests/qrcode/cryptography）。
+  - 管理员配置商户号/密钥/回调地址后启用真实收款；内置 `test_mode`（默认开）无需商户号即可二维码展示 + 模拟支付到账，便于演示。
+  - 回调路由 `/pay/notify/wechat`、`/pay/notify/alipay` 已加入 CSRF 豁免；回调验签 + 金额校验后幂等入账。
+  - 充值流程：`/wallet/recharge`（档位+自定义金额+渠道）→ `/wallet/pay/<no>`（二维码/模拟支付）→ `/wallet/pay/status/<no>` 轮询 → `/wallet/pay/done/<no>` 到账结果。
+- **游戏购买改用人民币**：`checkout` 用钱余额扣款（余额不足引导充值）、生成订单号/明细、写钱包流水；购买后按 `revenue_share` 给作品 owner 计入分成与流水。全站价格显示由 `fmt_price`（点）改为 `fmt_money`（¥）——覆盖宏、详情页、购物车、结算、收据、订单、定价页、管理后台、客户端 API。定价页改为以「元」录入（保存时转分）。
+- **开发者财务与提现**：新增 `/partner/finance`（可提现余额、分成比例、分成明细、提现申请）、`/partner/finance/payout`；管理后台新增 `/admin/topups`（充值记录）、`/admin/payouts` + `/admin/payouts/<id>/<action>`（通过/驳回/打款，打款时扣余额并写流水）。导航与待审角标已接入。
+- **UI**：延续 MONO 黑白画廊风格——钱包白色余额大卡、充值档位反白选中、订单摘要侧栏、财务白色可提现卡；新增前端 mono-ui v3、admin v6、partner v21 样式。
+- **验证**：`test_money.py` 全绿——充值到账、余额不足拦截、补足后购买扣款 15920 分、开发者分成 11144 分（70%）、免费领取、资金流水、提现申请与审核打款扣余额、管理各页 200；Playwright 截图确认钱包/充值/支付设置/财务页 UI。交付库仍为空库。

@@ -78,7 +78,7 @@
             <div class="dlc_name">{{ d.name }}</div>
             <div class="dlc_desc">{{ d.description }}</div>
           </div>
-          <div class="dlc_price">{{ fmt_price(d.price_cents) if d.price_cents > 0 else '免费' }}</div>
+          <div class="dlc_price">{{ fmt_money(d.price_cents) if d.price_cents > 0 else '免费' }}</div>
         </div>
         {% endfor %}
       </div>

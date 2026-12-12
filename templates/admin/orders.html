@@ -11,7 +11,7 @@
     <thead><tr><th>#</th><th>用户</th><th>点数</th><th>商品 ID</th><th>时间</th></tr></thead>
     <tbody>
     {% for o in orders %}
-    <tr><td>#{{ o.id }}</td><td>{{ o.nickname }}（{{ o.username }}）</td><td>{{ fmt_price(o.total_cents) }}</td><td class="review_body">{{ o.items }}</td><td>{{ o.created_at[:16] }}</td></tr>
+    <tr><td>#{{ o.order_no or o.id }}</td><td>{{ o.nickname }}（{{ o.username }}）</td><td>{{ fmt_money(o.total_cents) }}</td><td class="review_body">{{ o.items }}</td><td>{{ o.created_at[:16] }}</td></tr>
     {% endfor %}
     </tbody>
   </table>

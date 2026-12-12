@@ -310,3 +310,82 @@ a.btn_ghost {
 .checkout_form .btn_green { width: 100%; }
 .checkout_redeem_link { display: inline-block; margin-top: 12px; font-size: 12px; color: #bbb; border-bottom: 1px solid #555; }
 .checkout_redeem_link:hover { color: #fff; border-color: #fff; }
+
+/* ============================================================
+   商业化钱包 / 充值 / 支付（MONO 黑白画廊风格）
+   ============================================================ */
+.wd_eyebrow {
+  font-size: 10px; letter-spacing: .18em; text-transform: uppercase;
+  color: #8a8a8a; font-weight: 700; margin-bottom: 8px;
+}
+.wallet_container { max-width: 1120px; margin: 0 auto; padding: 8px 0 40px; display: flex; flex-direction: column; gap: 22px; }
+.wd_money_card, .wd_points_card {
+  background: linear-gradient(150deg, #fafafa 0%, #e8e8e8 100%);
+  color: #111; border-radius: 14px; padding: 28px 30px; position: relative; overflow: hidden;
+}
+.wd_money_card::after, .wd_points_card::after {
+  content: ""; position: absolute; right: -40px; top: -60px; width: 260px; height: 260px;
+  background-image: radial-gradient(#111 1px, transparent 1px); background-size: 10px 10px; opacity: .06;
+}
+.wd_money_head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; position: relative; z-index: 1; }
+.wd_money_head .wd_eyebrow { color: #666; }
+.wd_money_head h2 { color: #111; font-size: 18px; font-weight: 800; }
+.wd_money_amount { font-size: 52px; font-weight: 900; letter-spacing: -.03em; margin: 14px 0 6px; color: #111; position: relative; z-index: 1; }
+.wd_money_actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; position: relative; z-index: 1; }
+.wd_money_card .btn_ghost, .wd_points_card .btn_ghost { border-color: #bbb; color: #222; }
+.wd_money_card .btn_ghost:hover, .wd_points_card .btn_ghost:hover { background: #111; color: #fff; border-color: #111; }
+.wd_points_card { background: var(--grad-panel); color: #eee; border: 1px solid var(--mono-line); }
+.wd_points_card .wd_eyebrow { color: #888; }
+.wd_points_card h2 { color: #fff; }
+.wd_points_amount { font-size: 38px; font-weight: 900; color: #fff; margin: 12px 0; }
+.wd_points_amount small { font-size: 15px; color: #999; font-weight: 600; }
+.wd_kind { font-size: 11px; padding: 2px 8px; border-radius: 6px; background: #2a2a2a; color: #ccc; }
+.wd_kind_recharge { background: #e8e8e8; color: #111; }
+.wd_kind_revenue { background: #3a3a3a; color: #fff; }
+.wd_plus { color: #fff; font-weight: 700; }
+.wd_minus { color: #999; }
+
+/* 充值页 */
+.recharge_layout, .pay_layout { max-width: 1080px; margin: 0 auto; padding: 8px 0 40px; display: grid; grid-template-columns: 1.6fr 1fr; gap: 28px; }
+@media (max-width: 860px) { .recharge_layout, .pay_layout { grid-template-columns: 1fr; } }
+.recharge_main, .pay_main {
+  background: var(--grad-panel); border: 1px solid var(--mono-line); border-radius: 14px; padding: 26px 28px;
+}
+.rc_step2 { margin-top: 28px; }
+.rc_presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+@media (max-width: 620px) { .rc_presets { grid-template-columns: repeat(2, 1fr); } }
+.rc_preset { position: relative; cursor: pointer; }
+.rc_preset input { position: absolute; opacity: 0; }
+.rc_preset_amount {
+  display: block; text-align: center; padding: 18px 8px; border: 1px solid #3a3a3a; border-radius: 10px;
+  color: #ddd; font-size: 20px; font-weight: 800; background: #171717; transition: .15s;
+}
+.rc_preset input:checked + .rc_preset_amount { background: #fff; color: #111; border-color: #fff; }
+.rc_preset_bonus { position: absolute; top: -8px; right: 6px; background: #fff; color: #111; font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 5px; }
+.rc_custom { display: flex; flex-direction: column; gap: 6px; margin-top: 18px; color: #aaa; font-size: 12px; }
+.rc_custom input { background: #121212; border: 1px solid #3a3a3a; color: #fff; border-radius: 8px; padding: 10px 12px; font: inherit; font-size: 14px; }
+.rc_channels { display: flex; gap: 10px; flex-wrap: wrap; }
+.rc_channel { position: relative; cursor: pointer; }
+.rc_channel input { position: absolute; opacity: 0; }
+.rc_channel_name {
+  display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border: 1px solid #3a3a3a;
+  border-radius: 8px; color: #ccc; font-size: 13px; font-weight: 600; background: #171717;
+}
+.rc_channel input:checked + .rc_channel_name { border-color: #fff; color: #fff; }
+.rc_channel_tag { font-size: 9px; color: #888; border: 1px solid #444; padding: 1px 5px; border-radius: 4px; }
+.rc_submit { width: 100%; margin-top: 28px; padding: 14px; font-size: 15px; }
+.recharge_side, .pay_side {
+  background: #101010; border: 1px solid var(--mono-line); border-radius: 14px; padding: 24px; align-self: start;
+}
+.rc_summary_row, .rc_summary_total, .pay_info_row { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #262626; font-size: 13px; color: #aaa; }
+.rc_summary_row b, .pay_info_row b { color: #fff; }
+.rc_summary_total { border-bottom: none; color: #fff; font-size: 15px; font-weight: 800; padding-top: 16px; }
+.rc_note { color: #777; font-size: 11px; line-height: 1.6; margin-top: 18px; }
+.pay_info_row { border-bottom: 1px solid #2a2a2a; }
+.pay_error { background: #2a1414; border: 1px solid #5a2a2a; color: #f0b0b0; padding: 12px; border-radius: 8px; margin: 16px 0; font-size: 12px; }
+.pay_qr_box { text-align: center; padding: 24px 0; }
+.pay_qr_box img { width: 200px; height: 200px; background: #fff; padding: 10px; border-radius: 10px; }
+.pay_qr_box p { color: #999; font-size: 12px; margin-top: 14px; }
+.pay_done_icon { width: 72px; height: 72px; border-radius: 50%; background: #fff; color: #111; display: grid; place-items: center; font-size: 38px; font-weight: 900; margin: 10px 0 20px; }
+.pay_done_icon.pending { background: #2a2a2a; color: #aaa; }
+.pay_done_title { color: #fff; font-size: 24px; margin-bottom: 16px; }

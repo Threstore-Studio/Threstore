@@ -5,12 +5,12 @@
 <div class="price_block free {{ size }}"><div class="prices"><div class="final">免费</div></div></div>
 {% elif game.discount > 0 %}
 <div class="price_block discounted {{ size }}"><div class="prices">
-  <div class="base">{{ fmt_price(game.price_cents) }}</div>
+  <div class="base">{{ fmt_money(game.price_cents) }}</div>
   <div class="discount">-{{ game.discount }}%</div>
-  <div class="final">{{ fmt_price(game.final_cents) }}</div>
+  <div class="final">{{ fmt_money(game.final_cents) }}</div>
 </div></div>
 {% else %}
-<div class="price_block {{ size }}"><div class="prices"><div class="final">{{ fmt_price(game.final_cents) }}</div></div></div>
+<div class="price_block {{ size }}"><div class="prices"><div class="final">{{ fmt_money(game.final_cents) }}</div></div></div>
 {% endif %}
 {%- endmacro %}
 
@@ -44,13 +44,13 @@
 
 {% macro cart_form(game, label='添加至购物车', go='') -%}
 {% if game.id in owned %}
-  <a class="btn_green" href="{{ url_for('library', game=game.id) }}">在库中</a>
+  <a class="btn_white" href="{{ url_for('library', game=game.id) }}">在库中</a>
 {% elif game.coming_soon %}
   <span class="btn_disabled">即将推出</span>
 {% elif game.final_cents <= 0 %}
-  <form method="post" action="{{ url_for('add_free', gid=game.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn_green">{{ '获取软件' if game.product_type == 'software' else '免费获取' }}</button></form>
+  <form method="post" action="{{ url_for('add_free', gid=game.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn_white">{{ '获取软件' if game.product_type == 'software' else '免费获取' }}</button></form>
 {% else %}
-  <form method="post" action="{{ url_for('cart_add', gid=game.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn_green">{{ label }}</button></form>
+  <form method="post" action="{{ url_for('cart_add', gid=game.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn_white">{{ label }}</button></form>
 {% endif %}
 {%- endmacro %}
 
