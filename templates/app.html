@@ -5,7 +5,7 @@
 {% block content %}
 {% set has_logo_image = media.logo and game.logo_mode == 'image' %}
 {% set has_logo_text = (game.logo_text or '')|trim %}
-<div class="app_header" style="background:linear-gradient(180deg,hsl({{ game.hue }},20%,10%) 0%,#1b2838 100%)">
+<div class="app_header" style="background:linear-gradient(180deg,#141414 0%,#080808 100%)">
   <div class="header_image"><img src="{{ url_for('game_art', gid=game.id, kind='header') }}" alt="{{ game.name }}"></div>
   {% if has_logo_image %}
   <img class="game_logo_image" src="{{ url_for('serve_media', gid=game.id, stored=media.logo.stored_name) }}" alt=""
@@ -66,6 +66,45 @@
 
     <div class="about_section">{{ game.about_html|safe }}</div>
 
+    {# ---------------- DLC / 追加内容 ---------------- #}
+    {% if dlcs %}
+    <div class="detail_block dlc_block">
+      <div class="detail_block_head"><h2>追加内容 · DLC</h2><span>{{ dlcs|length }} 项</span></div>
+      <div class="dlc_list">
+        {% for d in dlcs %}
+        <div class="dlc_item">
+          <div class="dlc_mark">+</div>
+          <div class="dlc_info">
+            <div class="dlc_name">{{ d.name }}</div>
+            <div class="dlc_desc">{{ d.description }}</div>
+          </div>
+          <div class="dlc_price">{{ fmt_price(d.price_cents) if d.price_cents > 0 else '免费' }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    {# ---------------- 成就墙 ---------------- #}
+    {% if achievements %}
+    <div class="detail_block ach_block" id="achievements">
+      <div class="detail_block_head"><h2>成就</h2><span>{{ ach_unlocked }} / {{ achievements|length }} 已解锁</span></div>
+      <div class="ach_progress"><i style="width: {{ (ach_unlocked * 100 // achievements|length) if achievements else 0 }}%"></i></div>
+      <div class="ach_wall">
+        {% for a in achievements %}
+        <div class="ach_tile {% if a.unlocked %}unlocked{% else %}locked{% endif %}">
+          <div class="ach_tile_icon">{{ a.icon or '🏆' }}</div>
+          <div class="ach_tile_body">
+            <div class="ach_tile_name">{{ a.name }}</div>
+            <div class="ach_tile_desc">{{ a.description }}</div>
+          </div>
+          <div class="ach_tile_state">{% if a.unlocked %}✓ 已解锁{% else %}未解锁{% endif %}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
     <div class="glance_section">
       <div class="glance_item"><span class="label">总体评测：</span><span class="review_{{ game.review_class }}">{{ game.review_text }}</span>{% if game.review_total %} ({{ '{:,}'.format(game.review_total) }}){% endif %}</div>
       {% if game.tags_list %}
@@ -87,6 +126,28 @@
 
     <div id="reviews" class="reviews_section">
       <h2>用户评测</h2>
+      {% if review_stats.total %}
+      <div class="review_chart">
+        <div class="rc_summary">
+          <div class="rc_big">{{ review_stats.pos_pct }}%</div>
+          <div class="rc_label">推荐率 · 共 {{ '{:,}'.format(review_stats.total) }} 篇评测</div>
+        </div>
+        <div class="rc_bars">
+          <div class="rc_bar_row">
+            <span class="rc_bar_label">全部评测</span>
+            <div class="rc_bar"><i class="pos" style="width: {{ review_stats.pos_pct }}%"></i><i class="neg" style="width: {{ 100 - review_stats.pos_pct }}%"></i></div>
+            <span class="rc_bar_num">{{ '{:,}'.format(review_stats.positive) }} 推荐 / {{ '{:,}'.format(review_stats.negative) }} 不推荐</span>
+          </div>
+          {% if review_stats.recent_total %}
+          <div class="rc_bar_row">
+            <span class="rc_bar_label">近 30 天</span>
+            <div class="rc_bar"><i class="pos" style="width: {{ review_stats.recent_pct }}%"></i><i class="neg" style="width: {{ 100 - review_stats.recent_pct }}%"></i></div>
+            <span class="rc_bar_num">{{ review_stats.recent_pct }}% 推荐 · {{ review_stats.recent_total }} 篇</span>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
       <div class="review_header">
         <span>共 {{ '{:,}'.format(game.review_total) }} 篇评测{% if recent_count %} · 近30天 <span class="review_{{ recent_summary[1] }}">{{ recent_summary[0] }}</span>{% endif %}</span>
         <select onchange="location.href='?filter='+this.value+'&sort={{ rsort }}#reviews'">
@@ -200,6 +261,7 @@
         <div><strong>发行日期：</strong>{{ game.release_text }}</div>
         <div><strong>语言：</strong>{{ game.languages }}</div>
         <div><strong>功能：</strong>{{ game.features }}</div>
+        {% if g.user %}<div class="purchase_redeem"><a href="{{ url_for('redeem') }}">已有激活码？点此兑换 →</a></div>{% endif %}
         {% if download_build %}
         <div><strong>当前版本：</strong>{{ download_build.version }} · {{ (download_build.filesize / 1024 / 1024)|round(1) }} MB · 支持断点续传</div>
         {% endif %}

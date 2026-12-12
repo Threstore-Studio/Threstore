@@ -176,3 +176,22 @@
 - **成就系统**：新增 `achievements`/`user_achievements` 表；开发者在 `/partner/app/<gid>/achievements` 配置成就（编号/名称/图标/奖励点数/经验）；yqzxhubwork 新增 `GET .../achievements`（含解锁状态）与 `POST .../achievements/<code>/unlock`（幂等解锁、发放点数与经验），新旧 API 路径兼容。
 - **云存档优化**：新增 `cloud_save_versions` 表；PUT 覆盖前归档旧版本（保留 5 个），新增 `GET .../versions` 版本列表、`POST .../restore` 回滚；下载响应带 MD5 ETag，列表含版本数；DELETE 清理历史。
 - **验证**：`test_bigfeature.py` / `test_deep.py` 全部通过（站点设置保存、等级升级、经验上限、登录/签到/连签、成就解锁、云存档版本与回滚、下载奖励与去重、布局显隐、权限开关 503、各页面 200）；Playwright 截图确认点数商店分类横排、站点设置五分区、成就页、钱包页等级经验展示。交付库仍为空库（0 用户 / 0 游戏）。
+
+---
+
+## 追加：真正的游戏托管商店（付款/购买链路 + 详情页/首页/库/社交增强 + MONO 黑白画廊 UI）
+
+- **付费购买链路（核心）**：
+  - 修复 `db.py` 每次启动无条件 `UPDATE games SET price_cents=0, discount=0` 的 bug（此前所有作品价格被强制清零，无法收费）。
+  - `price_block` 宏按价格渲染：免费 / 原价 / 折扣（划线原价 + -X% + 折后价）；`cart_form` 宏免费作品直接领取、付费作品加入购物车。
+  - `cart_add` 按 final_cents 分流：免费→直接入库，付费→加入购物车待结算。
+  - `checkout` 重写：生成订单号（YQ+日期+随机）、写入 `order_items` 明细、折扣金额、点数扣款、入库、清愿望单、加销量。
+  - 新增 `redeem`（CDKEY 激活码兑换：校验 available/used/revoked/未发售，兑换入库 + 生成订单 + 标记 used_by/used_at + 兑换记录）。
+  - 新增 `orders`（购买历史）、`orders/<id>`（订单详情）页面与入口（顶部导航/钱包/收据/结账页）。
+  - DB：`orders` 增 order_no/status/payment_method/discount_cents，新增 `order_items`、`game_dlcs` 表，`steam_keys` 增 used_by/used_at，含旧库迁移。
+- **详情页增强**：成就墙（含解锁进度条、锁定/解锁态）、评测统计图表（总推荐率 + 近30天对比进度条）、DLC/追加内容区、激活码兑换入口；header 渐变改纯黑白。
+- **首页与促销**：热销榜 TOP10、限时促销倒计时（读 promotions 活动 + 剩余天数）、好友动态（复用 _social_payload）；管理员首页板块显隐仍生效。
+- **游戏库管理**：库概览统计条（作品数/已安装/总时长/云存档数）、每游戏云存档数与成就进度、成就/评测快捷入口。
+- **玩家互动**：个人主页「荣誉墙」（等级经验+全站排名、解锁成就、装饰收藏、作品数、评测数）。
+- **UI（MONO 单色画廊）**：新增 `static/css/mono-ui.css` 覆盖层——统一黑白强对比实心白按钮 + hover 反相、编辑感 eyebrow/编号标题、点阵纹理背景、卡片细描边、类别瓷砖与主视觉强制灰度化；与 Steam 蓝、WeGame、TapTap 形成差异。base.html 引入（store v25 / mono v2）。
+- **验证**：`test_shop.py` 全绿——付费购买扣款 15920 点、订单号/明细/入库、免费领取、激活码兑换（有效/重复/无效）、订单页 200、各新板块渲染；Playwright 截图确认首页/详情/库/兑换/订单/钱包 UI。交付库保持空库。

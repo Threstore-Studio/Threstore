@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}购买历史 - YQZXHUB NEXT{% endblock %}
+{% block body_class %}orders_page{% endblock %}
+{% block content %}
+<div class="hub_page_head">
+  <span class="hub_eyebrow">ORDERS · 订单</span>
+  <h1>购买历史</h1>
+  <p>你在本站的所有购买与兑换记录。</p>
+</div>
+
+<div class="orders_layout">
+  {% for entry in orders %}
+  {% set o = entry.o %}
+  {% set order_items = entry['items'] %}
+  <a class="order_card" href="{{ url_for('order_detail', oid=o.id) }}">
+    <div class="order_card_top">
+      <span class="order_no">#{{ o.order_no or o.id }}</span>
+      <span class="order_status">{{ {'completed':'已完成','refunded':'已退款'}.get(o.status, o.status) }}</span>
+    </div>
+    <div class="order_card_body">
+      <div class="order_thumbs">
+        {% for it in order_items[:5] %}
+        <img src="{{ url_for('game_art', gid=it.game_id, kind='capsule') }}" alt="{{ it.game_name }}">
+        {% endfor %}
+      </div>
+      <div class="order_meta">
+        <div class="order_names">{% for it in order_items %}{{ it.game_name }}{% if not loop.last %}、{% endif %}{% endfor %}</div>
+        <div class="order_date">{{ o.created_at[:16] }} · {{ '点数支付' if o.payment_method=='points' else ('激活码兑换' if o.payment_method=='cdkey' else o.payment_method) }}</div>
+      </div>
+      <div class="order_amount">{{ fmt_price(o.total_cents) }}</div>
+    </div>
+  </a>
+  {% else %}
+  <div class="empty_state">
+    <p>还没有购买记录。</p>
+    <a class="btn_white" href="{{ url_for('index') }}">前往商店</a>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

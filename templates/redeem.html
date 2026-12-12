@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}兑换激活码 - YQZXHUB NEXT{% endblock %}
+{% block body_class %}redeem_page{% endblock %}
+{% block content %}
+<div class="hub_page_head">
+  <span class="hub_eyebrow">REDEEM · 兑换</span>
+  <h1>使用激活码</h1>
+  <p>输入游戏激活密钥（CDKEY），验证通过后作品会立即加入你的库。</p>
+</div>
+
+<div class="redeem_layout">
+  <section class="redeem_card">
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <label for="redeem_code">激活码</label>
+      <input type="text" id="redeem_code" name="code" class="redeem_input" placeholder="例如：YQZX-A1B2-C3D4" autocomplete="off" spellcheck="false" required>
+      <button type="submit" class="btn_white redeem_submit">立即兑换</button>
+    </form>
+
+    {% if result %}
+    <div class="redeem_result {% if result.ok %}ok{% else %}err{% endif %}">
+      {% if result.ok %}
+        <div class="redeem_result_icon">✓</div>
+        <div class="redeem_result_text">{{ result.msg }}</div>
+        <a class="btn_ghost" href="{{ url_for('library', game=result.game_id) }}">前往库中查看</a>
+      {% else %}
+        <div class="redeem_result_icon">!</div>
+        <div class="redeem_result_text">{{ result.msg }}</div>
+      {% endif %}
+    </div>
+    {% endif %}
+  </section>
+
+  <aside class="redeem_side">
+    <h3>在哪里找到激活码？</h3>
+    <ul>
+      <li>从官方渠道、活动赠送或合作平台获得的密钥</li>
+      <li>开发者门户可为自己的作品生成激活密钥</li>
+      <li>激活码区分大小写，系统会自动转为大写</li>
+    </ul>
+    <div class="redeem_hint">每枚激活码仅可使用一次，兑换后不可撤销。</div>
+  </aside>
+</div>
+
+{% if history %}
+<section class="redeem_history">
+  <h2>我的兑换记录</h2>
+  <div class="redeem_history_list">
+    {% for h in history %}
+    <div class="redeem_history_row">
+      <span class="rh_game">{{ h.gname }}</span>
+      <span class="rh_key">{{ h.key }}</span>
+      <span class="rh_time">{{ h.used_at[:16] if h.used_at else '' }}</span>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

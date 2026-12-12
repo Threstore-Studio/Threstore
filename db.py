@@ -2,6 +2,7 @@
 import json
 import os
 import sqlite3
+from datetime import datetime
 
 from flask import g, current_app
 
@@ -126,11 +127,25 @@ CREATE TABLE IF NOT EXISTS library (
 );
 CREATE TABLE IF NOT EXISTS orders (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_no TEXT NOT NULL DEFAULT '',
     user_id INTEGER NOT NULL,
     total_cents INTEGER NOT NULL,
     items TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'completed',
+    payment_method TEXT NOT NULL DEFAULT 'points',
+    discount_cents INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
+-- 订单明细：把每个商品的下单价单独存下来，方便售后与统计
+CREATE TABLE IF NOT EXISTS order_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER NOT NULL,
+    game_id INTEGER NOT NULL,
+    game_name TEXT NOT NULL,
+    price_cents INTEGER NOT NULL,
+    discount INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);
 CREATE TABLE IF NOT EXISTS reviews (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL,
@@ -166,10 +181,23 @@ CREATE TABLE IF NOT EXISTS builds (
 CREATE TABLE IF NOT EXISTS steam_keys (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     game_id INTEGER NOT NULL,
-    key TEXT NOT NULL,
+    key TEXT NOT NULL UNIQUE,
     status TEXT NOT NULL DEFAULT 'available',
+    used_by INTEGER,
+    used_at TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
+-- DLC / 追加内容：依附于主游戏的可下载内容
+CREATE TABLE IF NOT EXISTS game_dlcs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    game_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    price_cents INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'approved',
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_game_dlcs_game ON game_dlcs(game_id, status);
 CREATE TABLE IF NOT EXISTS point_items (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
@@ -614,10 +642,11 @@ def init_db(path, force=False):
                 "INSERT OR IGNORE INTO developer_members (developer_id, user_id, role, status, acted_at) "
                 "VALUES (?,?,?, 'accepted', datetime('now','localtime'))",
                 (dev[0], uid, "owner"))
-    conn.execute("UPDATE games SET price_cents=0, discount=0")
+    # 价格策略：不再强制清零。开发者/管理员可为作品定价，付费作品走完整购买链路；
+    # 老库价格本就为 0，保持免费语义不变。仅在确属旧版免费文案时改写说明。
     conn.execute(
-        "UPDATE promotions SET discount=0, blurb=? WHERE blurb LIKE '%折扣已写进商店页%'",
-        ("首页展示。作品免费获取，点数只用于装饰。",))
+        "UPDATE promotions SET blurb=? WHERE blurb LIKE '%折扣已写进商店页%'",
+        ("限时优惠，折扣以商店页面展示为准。",))
     # 云存档：默认给尚未配置过存档方式的旧应用开启（新库本就是 1），尊重开发者手动关闭的选择。
     # 通过 save_mode 是否为空判断旧记录，迁移后统一为 both。
     conn.execute("UPDATE sdk_settings SET save_mode='both' WHERE save_mode='' OR save_mode IS NULL")
@@ -630,6 +659,27 @@ def init_db(path, force=False):
             "install_method=COALESCE((SELECT s.install_method FROM sdk_settings s WHERE s.game_id=builds.game_id), 'archive'), "
             "installer_args=COALESCE((SELECT s.installer_args FROM sdk_settings s WHERE s.game_id=builds.game_id), ''), "
             "launch_exe=COALESCE((SELECT s.launch_exe FROM sdk_settings s WHERE s.game_id=builds.game_id), '')")
+    # 购买链路迁移：订单表补齐订单号/状态/支付方式/折扣，激活码表补齐使用人与使用时间。
+    ocols = {r[1] for r in conn.execute("PRAGMA table_info(orders)")}
+    for field, ddl in (
+        ("order_no", "TEXT NOT NULL DEFAULT ''"),
+        ("status", "TEXT NOT NULL DEFAULT 'completed'"),
+        ("payment_method", "TEXT NOT NULL DEFAULT 'points'"),
+        ("discount_cents", "INTEGER NOT NULL DEFAULT 0"),
+    ):
+        if field not in ocols:
+            conn.execute("ALTER TABLE orders ADD COLUMN {} {}".format(field, ddl))
+    # 给历史订单补上订单号
+    for oid in conn.execute("SELECT id FROM orders WHERE order_no='' OR order_no IS NULL"):
+        conn.execute("UPDATE orders SET order_no=? WHERE id=?",
+                     ("YQ" + datetime.now().strftime("%Y%m%d") + "%06d" % oid[0], oid[0]))
+    kcols = {r[1] for r in conn.execute("PRAGMA table_info(steam_keys)")}
+    for field, ddl in (
+        ("used_by", "INTEGER"),
+        ("used_at", "TEXT"),
+    ):
+        if field not in kcols:
+            conn.execute("ALTER TABLE steam_keys ADD COLUMN {} {}".format(field, ddl))
     # 站点默认设置（只写入缺失的键，管理员后续可改）。
     defaults = {
         "home_sections": "",       # 首页板块显隐与排序，空表示用默认顺序

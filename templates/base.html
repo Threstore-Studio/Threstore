@@ -9,7 +9,8 @@
 <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='images/icon.ico') }}">
 <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/favicon-32.png') }}">
 <link rel="apple-touch-icon" href="{{ url_for('static', filename='images/favicon-32.png') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/store.css') }}?v=24">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/store.css') }}?v=25">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/mono-ui.css') }}?v=2">
 <style id="site-theme">{{ theme_css()|safe }}</style>
 <!--[if IE]><link rel="stylesheet" href="{{ url_for('static', filename='css/store.ie.css') }}?v=18"><![endif]-->
 {% block head %}{% endblock %}
@@ -25,6 +26,7 @@
       <a href="{{ url_for('index') }}" class="{% if request.endpoint in ('index','game_page','search','cart','wishlist','checkout') %}active{% endif %}">商店</a>
       <a href="{{ url_for('community') }}" class="{% if request.endpoint == 'community' %}active{% endif %}">社区</a>
       {% if g.user %}<a href="{{ url_for('library') }}" class="{% if request.endpoint == 'library' %}active{% endif %}">库</a>
+      <a href="{{ url_for('orders_history') }}" class="{% if request.endpoint in ('orders_history','order_detail','redeem') %}active{% endif %}">订单</a>
       <a href="{{ url_for('friends_page') }}" class="{% if request.endpoint == 'friends_page' %}active{% endif %}">好友{% if friend_requests_pending %}<span class="nav_badge">{{ friend_requests_pending }}</span>{% endif %}</a>
       <a href="{{ url_for('chat') }}" class="{% if request.endpoint == 'chat' %}active{% endif %}">聊天</a>{% endif %}
       <a href="{{ url_for('about') }}" class="{% if request.endpoint == 'about' %}active{% endif %}">关于</a>

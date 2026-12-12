@@ -1109,11 +1109,38 @@ def index():
             pool = [gm for gm in query_games("coming_soon=0") if gm["id"] not in owned]
             pool.sort(key=lambda gm: -len(tags.intersection(gm["tags_list"])))
             recommended = pool[:4]
+    # 好友在玩动态（首页社交区块）
+    friends_playing = []
+    if g.user:
+        try:
+            social = _social_payload(get_db(), g.user)
+            friends_playing = [a for a in social.get("activity", []) if a.get("appid") or a.get("game_name")][:6]
+            if not friends_playing:
+                friends_playing = [a for a in social.get("activity", [])][:6]
+        except Exception:
+            friends_playing = []
+    # 热销榜（首页）
+    top_sellers = query_games("coming_soon=0", order="sales DESC", limit=10)
+    # 限时促销：从 promotions 中取进行中的，附倒计时
+    now_str = datetime.now().strftime("%Y-%m-%d")
+    active_promos = []
+    for p in (get_db().execute(
+            "SELECT p.*, g.name AS gname FROM promotions p JOIN games g ON g.id=p.game_id "
+            "WHERE p.status='active' AND p.starts_on<=? AND p.ends_on>=? ORDER BY p.ends_on LIMIT 6",
+            (now_str, now_str)).fetchall()):
+        try:
+            days_left = (date.fromisoformat(p["ends_on"]) - date.today()).days
+        except (ValueError, TypeError):
+            days_left = 0
+        active_promos.append({"title": p["title"], "blurb": p["blurb"], "gname": p["gname"],
+                              "game_id": p["game_id"], "discount": p["discount"], "days_left": days_left,
+                              "ends_on": p["ends_on"]})
     return render_template(
         "index.html", featured=featured, special_pages=chunks(specials, 4), tag_sections=tag_sections,
         new_pages=chunks(new_top, 4), tabs=tabs, software_pages=chunks(software, 4),
         category_pages=chunks(CATEGORY_TILES, 4), recommended=recommended, has_games=has_games,
-        point_picks=point_picks, promos=promos,
+        point_picks=point_picks, promos=promos, friends_playing=friends_playing,
+        top_sellers=top_sellers, active_promos=active_promos,
     )
 
 
@@ -1156,13 +1183,37 @@ def game_page(gid, slug=None):
     announcements = db.execute(
         "SELECT * FROM developer_announcements WHERE game_id=? AND is_published=1 ORDER BY id DESC LIMIT 5",
         (gid,)).fetchall()
+    # 成就墙：全部成就 + 当前用户解锁情况
+    ach_rows = db.execute(
+        "SELECT a.*, CASE WHEN ua.user_id IS NOT NULL THEN 1 ELSE 0 END AS unlocked "
+        "FROM achievements a LEFT JOIN user_achievements ua "
+        "ON ua.achievement_id=a.id AND ua.user_id=? "
+        "WHERE a.game_id=? AND a.status='approved' ORDER BY a.id",
+        (g.user["id"] if g.user else 0, gid)).fetchall()
+    achievements = [dict(a) for a in ach_rows]
+    ach_unlocked = sum(1 for a in achievements if a["unlocked"])
+    # 评测分布统计：总体 + 近30天
+    all_counts = db.execute(
+        "SELECT SUM(recommended), COUNT(*) FROM reviews WHERE game_id=?", (gid,)).fetchone()
+    pos_n = all_counts[0] or 0
+    tot_n = all_counts[1] or 0
+    review_stats = {
+        "positive": pos_n, "negative": tot_n - pos_n, "total": tot_n,
+        "pos_pct": round(pos_n * 100.0 / tot_n) if tot_n else 0,
+        "recent_pos": (recent[0] or 0), "recent_total": (recent[1] or 0),
+        "recent_pct": round((recent[0] or 0) * 100.0 / recent[1]) if recent[1] else 0,
+    }
+    # DLC / 追加内容
+    dlcs = db.execute(
+        "SELECT * FROM game_dlcs WHERE game_id=? AND status='approved' ORDER BY id", (gid,)).fetchall()
     return render_template(
         "app.html", game=gm, announcements=announcements, reviews=reviews, my_review=my_review, voted=voted,
         recent_summary=recent_summary, recent_count=recent[1] or 0,
         min_req=json.loads(gm["min_req"]), rec_req=json.loads(gm["rec_req"]),
         similar=similar[:8], similar_pages=chunks(similar[:8], 4), same_dev=same_dev, rfilter=rfilter,
         rsort=request.args.get("sort", "helpful"), media=_media_bundle(gid),
-        download_build=download_build,
+        download_build=download_build, achievements=achievements, ach_unlocked=ach_unlocked,
+        review_stats=review_stats, dlcs=dlcs,
     )
 
 
@@ -1299,15 +1350,21 @@ def cart():
 
 @app.route("/cart/add/<int:gid>", methods=["POST"])
 def cart_add(gid):
-    """把游戏加入购物车。
-    """
+    """把作品加入购物车：免费作品直接领取，付费作品进入购物车待结算。"""
     gm = get_game(gid)
     if gm["coming_soon"]:
-        flash("该游戏尚未发售。", "error")
+        flash("该作品尚未发售。", "error")
     elif gid in owned_ids():
         flash("《{}》已在你的库中。".format(gm["name"]), "info")
-    else:
+    elif gm["final_cents"] <= 0:
+        # 免费作品无需付款，直接领取入库。
         return redirect(url_for("add_free", gid=gid), code=307)
+    else:
+        cart = cart_ids()
+        if gid not in cart:
+            cart.append(gid)
+            session["cart"] = cart
+        flash("《{}》已加入购物车。".format(gm["name"]), "cart")
     return back()
 
 
@@ -1325,6 +1382,84 @@ def cart_clear():
     """
     session["cart"] = []
     return redirect(url_for("cart"))
+
+
+@app.route("/redeem", methods=["GET", "POST"])
+@login_required
+def redeem():
+    """激活码兑换页：输入 CDKEY，校验后把对应作品加入库。"""
+    db = get_db()
+    result = None
+    if request.method == "POST":
+        code = (request.form.get("code") or "").strip().upper()
+        if not code:
+            flash("请输入激活码。", "error")
+        else:
+            key = db.execute(
+                "SELECT k.*, g.name AS gname, g.coming_soon FROM steam_keys k "
+                "JOIN games g ON g.id=k.game_id WHERE k.key=?", (code,)).fetchone()
+            if key is None:
+                result = {"ok": False, "msg": "激活码无效，请检查后重试。"}
+            elif key["status"] == "used":
+                result = {"ok": False, "msg": "该激活码已被使用。"}
+            elif key["status"] == "revoked":
+                result = {"ok": False, "msg": "该激活码已被作废。"}
+            elif key["coming_soon"]:
+                result = {"ok": False, "msg": "《{}》尚未发售，暂时无法兑换。".format(key["gname"])}
+            else:
+                db.execute("INSERT OR IGNORE INTO library (user_id, game_id) VALUES (?,?)",
+                           (g.user["id"], key["game_id"]))
+                db.execute("DELETE FROM wishlist WHERE user_id=? AND game_id=?", (g.user["id"], key["game_id"]))
+                db.execute("UPDATE games SET sales=sales+1 WHERE id=?", (key["game_id"],))
+                db.execute("UPDATE steam_keys SET status='used', used_by=?, used_at=datetime('now','localtime') WHERE id=?",
+                           (g.user["id"], key["id"]))
+                order_no = "YQ" + date.today().strftime("%Y%m%d") + secrets.token_hex(3).upper()
+                cur = db.execute(
+                    "INSERT INTO orders (order_no, user_id, total_cents, items, status, payment_method, discount_cents) "
+                    "VALUES (?,?,?,?, 'completed', 'cdkey', 0)",
+                    (order_no, g.user["id"], 0, json.dumps([key["game_id"]])))
+                db.execute("INSERT INTO order_items (order_id, game_id, game_name, price_cents, discount) VALUES (?,?,?,?,0)",
+                           (cur.lastrowid, key["game_id"], key["gname"], 0))
+                db.commit()
+                result = {"ok": True, "msg": "兑换成功！《{}》已加入你的库。".format(key["gname"]),
+                          "game_id": key["game_id"], "gname": key["gname"]}
+    history = db.execute(
+        "SELECT k.key, k.used_at, g.name AS gname FROM steam_keys k JOIN games g ON g.id=k.game_id "
+        "WHERE k.used_by=? ORDER BY k.used_at DESC LIMIT 20", (g.user["id"],)).fetchall()
+    return render_template("redeem.html", result=result, history=history)
+
+
+@app.route("/orders")
+@login_required
+def orders_history():
+    """购买历史：列出当前用户的所有订单。"""
+    db = get_db()
+    rows = db.execute("SELECT * FROM orders WHERE user_id=? ORDER BY id DESC", (g.user["id"],)).fetchall()
+    orders = []
+    for o in rows:
+        items = db.execute(
+            "SELECT oi.game_id, oi.game_name, oi.price_cents, oi.discount FROM order_items oi WHERE oi.order_id=?",
+            (o["id"],)).fetchall()
+        if not items:
+            # 兼容历史订单：从 items JSON 还原
+            items = [{"game_id": i, "game_name": "作品 #{}".format(i), "price_cents": 0, "discount": 0}
+                     for i in json.loads(o["items"] or "[]")]
+        orders.append({"o": o, "items": items})
+    return render_template("orders.html", orders=orders)
+
+
+@app.route("/orders/<int:oid>")
+@login_required
+def order_detail(oid):
+    """订单详情。"""
+    db = get_db()
+    o = db.execute("SELECT * FROM orders WHERE id=? AND user_id=?", (oid, g.user["id"])).fetchone()
+    if o is None:
+        abort(404)
+    items = db.execute(
+        "SELECT oi.*, g.developer FROM order_items oi LEFT JOIN games g ON g.id=oi.game_id WHERE oi.order_id=?",
+        (oid,)).fetchall()
+    return render_template("order_detail.html", order=o, items=items)
 
 
 @app.route("/library/add_free/<int:gid>", methods=["POST"])
@@ -1362,18 +1497,27 @@ def checkout():
         db = get_db()
         wallet = db.execute("SELECT wallet_cents FROM users WHERE id=?", (g.user["id"],)).fetchone()[0]
         if wallet < total:
-            flash("点数不足。可到点数账户每日签到获取 100 点。", "error")
+            flash("点数不足。可到点数账户每日签到获取点数，或使用激活码兑换。", "error")
             return redirect(url_for("checkout"))
-        add_points(db, g.user["id"], -total, "购买游戏")
+        # 生成订单号：YQ + 日期 + 订单自增占位（插入后再回填真实 id）。
+        order_no = "YQ" + date.today().strftime("%Y%m%d") + secrets.token_hex(3).upper()
+        saved = sum(i["price_cents"] - i["final_cents"] for i in items)
+        cur = db.execute(
+            "INSERT INTO orders (order_no, user_id, total_cents, items, status, payment_method, discount_cents) "
+            "VALUES (?,?,?,?, 'completed', 'points', ?)",
+            (order_no, g.user["id"], total, json.dumps([i["id"] for i in items]), saved))
+        order_id = cur.lastrowid
+        add_points(db, g.user["id"], -total, "购买作品 #{}".format(order_no))
         for it in items:
             db.execute("INSERT OR IGNORE INTO library (user_id, game_id) VALUES (?,?)", (g.user["id"], it["id"]))
             db.execute("DELETE FROM wishlist WHERE user_id=? AND game_id=?", (g.user["id"], it["id"]))
             db.execute("UPDATE games SET sales=sales+1 WHERE id=?", (it["id"],))
-        cur = db.execute("INSERT INTO orders (user_id, total_cents, items) VALUES (?,?,?)",
-                         (g.user["id"], total, json.dumps([i["id"] for i in items])))
+            db.execute(
+                "INSERT INTO order_items (order_id, game_id, game_name, price_cents, discount) VALUES (?,?,?,?,?)",
+                (order_id, it["id"], it["name"], it["price_cents"], it["discount"]))
         db.commit()
         session["cart"] = []
-        return render_template("receipt.html", items=items, total=total, order_id=cur.lastrowid)
+        return render_template("receipt.html", items=items, total=total, order_id=order_id, order_no=order_no)
     return render_template("checkout.html", items=items, total=total)
 
 
@@ -2020,13 +2164,30 @@ def library():
         "AND b.stored_name!=''")}
     for gm in games:
         gm["build_id"] = build_ids.get(gm["id"])
+        # 云存档数量与成就进度（用于库中概览）
+        gm["save_count"] = db.execute(
+            "SELECT COUNT(*) FROM cloud_saves WHERE game_id=? AND user_id=?", (gm["id"], g.user["id"])).fetchone()[0]
+        ach_total = db.execute(
+            "SELECT COUNT(*) FROM achievements WHERE game_id=? AND status='approved'", (gm["id"],)).fetchone()[0]
+        ach_done = db.execute(
+            "SELECT COUNT(*) FROM user_achievements ua JOIN achievements a ON a.id=ua.achievement_id "
+            "WHERE a.game_id=? AND ua.user_id=?", (gm["id"], g.user["id"])).fetchone()[0]
+        gm["ach_total"] = ach_total
+        gm["ach_done"] = ach_done
     q = (request.args.get("q") or "").strip()
     if q:
         games = [x for x in games if q.lower() in x["name"].lower()]
     sel_id = request.args.get("game", type=int)
     selected = next((x for x in games if x["id"] == sel_id), None)
     recent = sorted([x for x in games if x["last_played"]], key=lambda x: x["last_played"], reverse=True)[:8]
-    return render_template("library.html", games=games, selected=selected, recent=recent, q=q, sort=sort)
+    lib_stats = {
+        "total": len(games),
+        "installed": sum(1 for x in games if x["installed"]),
+        "hours": round(sum((x["playtime_min"] or 0) for x in games) / 60.0, 1),
+        "saves": sum(x["save_count"] for x in games),
+    }
+    return render_template("library.html", games=games, selected=selected, recent=recent, q=q, sort=sort,
+                           lib_stats=lib_stats)
 
 
 @app.route("/library/<int:gid>/<action>", methods=["POST"])
@@ -2645,9 +2806,17 @@ def _profile_page_context(user, is_own):
         owned_ids = {r[0] for r in db.execute(
             "SELECT item_id FROM token_owns WHERE user_id=? AND folder=?", (user["id"], folder))}
         owned_token_groups[folder] = [by_id[i] for i in owned_ids if i in by_id]
+    # 荣誉墙数据：成就解锁数、全站经验排名、拥有的装饰数量
+    ach_done = db.execute("SELECT COUNT(*) FROM user_achievements WHERE user_id=?", (user["id"],)).fetchone()[0]
+    ach_total = db.execute("SELECT COUNT(*) FROM achievements WHERE status='approved'").fetchone()[0]
+    exp_rank = db.execute(
+        "SELECT COUNT(*)+1 FROM users WHERE COALESCE(exp,0) > ?", (user_exp,)).fetchone()[0]
+    badge_count = (db.execute("SELECT COUNT(*) FROM token_owns WHERE user_id=?", (user["id"],)).fetchone()[0]
+                   + db.execute("SELECT COUNT(*) FROM background_owns WHERE user_id=?", (user["id"],)).fetchone()[0])
     return dict(profile=user, game_count=stats[0], hours=stats[1] / 60.0,
                 recent=recent, reviews=reviews, review_count=review_count, wish_count=wish_count,
                 level=level, level_progress=level_progress, level_color=level_color, user_exp=user_exp,
+                ach_done=ach_done, ach_total=ach_total, exp_rank=exp_rank, badge_count=badge_count,
                 presence=_presence_status(user), equipped_bg=equipped_bg,
                 owned_bg_list=owned_bg_list, frame_choices=frame_choices,
                 owned_token_groups=owned_token_groups,

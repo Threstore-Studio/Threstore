@@ -266,13 +266,20 @@
   </main>
 
   <aside class="sp_side">
-    <section class="sp_box">
-      <div class="sp_box_title"><h2>徽章</h2></div>
+    <section class="sp_box honor_wall">
+      <div class="sp_box_title"><h2>荣誉墙</h2></div>
       <div class="sp_box_body">
         <div class="sp_badge_row">
           <span class="sp_badge" style="background: {{ level_color }}">LV.{{ level }}</span>
-          <div><b>YQZXHUB 等级</b><p>{{ game_count }} 款游戏 · {{ hours|int }} 小时 · {{ review_count }} 篇评测</p></div>
+          <div><b>YQZXHUB 等级</b><p>{{ user_exp }} 经验 · 全站第 {{ exp_rank }} 名</p></div>
         </div>
+        <div class="honor_grid">
+          <div class="honor_cell"><span class="honor_num">{{ ach_done }}</span><span class="honor_label">解锁成就</span></div>
+          <div class="honor_cell"><span class="honor_num">{{ badge_count }}</span><span class="honor_label">装饰收藏</span></div>
+          <div class="honor_cell"><span class="honor_num">{{ game_count }}</span><span class="honor_label">拥有作品</span></div>
+          <div class="honor_cell"><span class="honor_num">{{ review_count }}</span><span class="honor_label">发表评测</span></div>
+        </div>
+        {% if ach_total %}<p class="honor_note">全站共 {{ ach_total }} 项成就可解锁</p>{% endif %}
       </div>
     </section>
 

@@ -13,6 +13,25 @@
 <div class="home_page_content">
 {% set show = active_home_sections() %}
 
+  {# ---------------- 好友在玩（社交） ---------------- #}
+  {% if friends_playing %}
+  <section class="home_section friends_live">
+    <div class="home_title_row"><h2 class="home_title">好友动态</h2><a class="btn_small" href="{{ url_for('friends_page') }}">查看好友</a></div>
+    <div class="friends_live_row">
+      {% for a in friends_playing %}
+      <a class="friend_live_card" href="{{ url_for('game_page', gid=a.appid) if a.appid else url_for('profile', username=a.username) }}">
+        <img class="fl_avatar" src="{{ url_for('avatar', uid=a.user_id) }}" alt="">
+        <div class="fl_body">
+          <strong>{{ a.nickname }}</strong>
+          <span>{{ a.text }}</span>
+          {% if a.game_name %}<em>▶ {{ a.game_name }}</em>{% endif %}
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
   {# ---------------- 精选和推荐 ---------------- #}
   {% if 'featured' in show %}
   <section class="home_section">
@@ -53,12 +72,52 @@
   </section>
   {% endif %}
 
+  {# ---------------- 热销榜 ---------------- #}
+  {% if top_sellers %}
+  <section class="home_section top_sellers">
+    <div class="home_title_row"><h2 class="home_title">热销榜 <span class="badge">TOP 10</span></h2><a class="btn_small" href="{{ url_for('search', sort='relevance') }}">全部</a></div>
+    <div class="top_sell_row">
+      {% for gm in top_sellers[:10] %}
+      <a class="top_sell_card" href="{{ url_for('game_page', gid=gm.id) }}">
+        <span class="ts_rank">{{ loop.index }}</span>
+        <img src="{{ url_for('game_art', gid=gm.id, kind='capsule') }}" alt="{{ gm.name }}" loading="lazy">
+        <span class="ts_name">{{ gm.name }}</span>
+        {{ price_block(gm) }}
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
   {# ---------------- 活动横幅 ---------------- #}
   {% if 'event_banner' in show %}
   <a class="event_banner" href="{{ url_for('points_shop') }}">
     <div class="event_title">YQZXHUB NEXT 点数季</div>
     <div class="event_sub">游戏和软件免费获取，点数只用来兑换个人资料背景、边框和表情</div>
   </a>
+  {% endif %}
+
+  {# ---------------- 限时促销倒计时 ---------------- #}
+  {% if active_promos %}
+  <section class="home_section flash_deals">
+    <div class="home_title_row"><h2 class="home_title">限时优惠 <span class="badge">倒计时</span></h2></div>
+    <div class="flash_deal_row">
+      {% for p in active_promos %}
+      <a class="flash_deal_card" href="{{ url_for('game_page', gid=p.game_id) }}">
+        <img src="{{ url_for('game_art', gid=p.game_id, kind='header') }}" alt="{{ p.gname }}" loading="lazy">
+        <div class="fd_body">
+          <div class="fd_title">{{ p.title }}</div>
+          <div class="fd_game">{{ p.gname }}</div>
+          {% if p.blurb %}<div class="fd_blurb">{{ p.blurb }}</div>{% endif %}
+          <div class="fd_meta">
+            {% if p.discount %}<span class="fd_discount">-{{ p.discount }}%</span>{% endif %}
+            <span class="fd_timer">⏱ 剩余 {{ p.days_left }} 天</span>
+          </div>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
   {% endif %}
 
   {% if promos %}

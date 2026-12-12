@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}订单详情 #{{ order.id }} - YQZXHUB NEXT{% endblock %}
+{% block body_class %}order_detail_page{% endblock %}
+{% block content %}
+<div class="hub_page_head">
+  <span class="hub_eyebrow">ORDER · 订单详情</span>
+  <h1>订单 #{{ order.order_no or order.id }}</h1>
+  <p>下单时间：{{ order.created_at[:19] }}</p>
+</div>
+
+<div class="order_detail_layout">
+  <section class="detail_card">
+    <h2>商品明细</h2>
+    {% for it in items %}
+    <div class="detail_row">
+      <img src="{{ url_for('game_art', gid=it.game_id, kind='capsule') }}" alt="{{ it.game_name }}">
+      <div class="detail_row_info">
+        <a href="{{ url_for('game_page', gid=it.game_id) }}">{{ it.game_name }}</a>
+        {% if it.developer %}<span>开发商：{{ it.developer }}</span>{% endif %}
+      </div>
+      <div class="detail_row_price">
+        {% if it.discount > 0 %}<span class="line-through">{{ fmt_price(it.price_cents) }}</span>{% endif %}
+        <strong>{{ fmt_price(it.price_cents * (100 - it.discount) // 100) }}</strong>
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+
+  <aside class="detail_summary">
+    <h2>结算信息</h2>
+    <div class="sum_line"><span>支付方式</span><span>{{ '点数余额' if order.payment_method=='points' else ('激活码兑换' if order.payment_method=='cdkey' else order.payment_method) }}</span></div>
+    {% if order.discount_cents %}<div class="sum_line"><span>折扣优惠</span><span class="sum_discount">-{{ fmt_price(order.discount_cents) }}</span></div>{% endif %}
+    <div class="sum_line total"><span>实付金额</span><span>{{ fmt_price(order.total_cents) }}</span></div>
+    <div class="sum_line"><span>订单状态</span><span class="order_status">{{ {'completed':'已完成','refunded':'已退款'}.get(order.status, order.status) }}</span></div>
+    <a class="btn_ghost" href="{{ url_for('orders_history') }}">返回购买历史</a>
+  </aside>
+</div>
+{% endblock %}

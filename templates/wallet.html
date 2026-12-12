@@ -12,7 +12,11 @@
       <span class="hint">{{ exp }} 经验 · 再获 {{ [rules.exp_per_level - (exp % rules.exp_per_level), 0]|max }} 经验升级</span>
     </div>
     <div class="wallet_level_bar"><i style="width: {{ (level_progress * 100)|round|int }}%"></i></div>
-    <a class="btn_blue" href="{{ url_for('points_shop') }}">前往点数商店</a>
+    <div class="wallet_actions">
+      <a class="btn_white" href="{{ url_for('points_shop') }}">点数商店</a>
+      <a class="btn_ghost" href="{{ url_for('redeem') }}">兑换激活码</a>
+      <a class="btn_ghost" href="{{ url_for('orders_history') }}">购买历史</a>
+    </div>
   </div>
 
   <div class="wallet_recharge">
