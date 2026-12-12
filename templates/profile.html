@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "macros.html" import user_avatar with context %}
 {% set is_own = g.user and g.user['id'] == profile['id'] %}
-{% block title %}{{ '编辑个人资料' if edit_mode else profile['nickname'] }} - YQZXHUB NEXT{% endblock %}
+{% block title %}{{ '编辑个人资料' if edit_mode else profile['nickname'] }} - Threstore{% endblock %}
 {% block body_class %}profile_page steam_profile{% endblock %}
 {% block content %}
 {% set profile_bg = equipped_token(profile, 'zybg') if equipped_token is defined else none %}
@@ -9,7 +9,7 @@
   <div class="sp_header_inner">
     <div class="sp_avatar_block">
       <span class="sp_avatar_ring"><span class="sp_avatar_ring_inner">{{ user_avatar(profile, url_for('avatar', uid=profile['id']), 'sp_avatar') }}</span></span>
-      <span class="sp_level" title="YQZXHUB 等级" style="background: {{ level_color }}">LV.{{ level }}</span>
+      <span class="sp_level" title="Threstore 等级" style="background: {{ level_color }}">LV.{{ level }}</span>
     </div>
     <div class="sp_identity">
       <div class="sp_persona">{{ profile['nickname'] }}</div>
@@ -271,7 +271,7 @@
       <div class="sp_box_body">
         <div class="sp_badge_row">
           <span class="sp_badge" style="background: {{ level_color }}">LV.{{ level }}</span>
-          <div><b>YQZXHUB 等级</b><p>{{ user_exp }} 经验 · 全站第 {{ exp_rank }} 名</p></div>
+          <div><b>Threstore 等级</b><p>{{ user_exp }} 经验 · 全站第 {{ exp_rank }} 名</p></div>
         </div>
         <div class="honor_grid">
           <div class="honor_cell"><span class="honor_num">{{ ach_done }}</span><span class="honor_label">解锁成就</span></div>

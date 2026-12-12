@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="csrf-token" content="{{ csrf_token }}">
-<title>{% block title %}欢迎来到 YQZXHUB NEXT{% endblock %}</title>
+<title>{% block title %}欢迎来到 Threstore{% endblock %}</title>
 <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='images/icon.ico') }}">
 <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/favicon-32.png') }}">
 <link rel="apple-touch-icon" href="{{ url_for('static', filename='images/favicon-32.png') }}">
@@ -19,8 +19,8 @@
 <div id="global_header">
   <div class="content">
     <a class="logo" href="{{ url_for('index') }}">
-      <img class="logo_img" src="{{ url_for('static', filename='images/logo-48.png') }}" alt="YQZXHUB">
-      <span>YQZXHUB <b>NEXT</b></span>
+      <img class="logo_img" src="{{ url_for('static', filename='images/logo-48.png') }}" alt="Threstore">
+      <span>Threstore</span>
     </a>
     <nav class="supernav">
       <a href="{{ url_for('index') }}" class="{% if request.endpoint in ('index','game_page','search','cart','wishlist','checkout') %}active{% endif %}">商店</a>
@@ -33,7 +33,7 @@
       <a href="{{ url_for('support') }}" class="{% if request.endpoint == 'support' %}active{% endif %}">客服</a>
     </nav>
     <div id="global_actions">
-      <a class="install_btn" href="{{ url_for('client_download') }}"><svg width="14" height="14" viewBox="0 0 16 16"><path d="M7 1h2v8l3-3 1.4 1.4L8 12.8 2.6 7.4 4 6l3 3z M2 14h12v2H2z" fill="currentColor"/></svg>安装 YQZXHUB NEXT</a>
+      <a class="install_btn" href="{{ url_for('client_download') }}"><svg width="14" height="14" viewBox="0 0 16 16"><path d="M7 1h2v8l3-3 1.4 1.4L8 12.8 2.6 7.4 4 6l3 3z M2 14h12v2H2z" fill="currentColor"/></svg>安装 Threstore</a>
       {% if g.user %}
         <div class="account_menu dropdown">
           <button class="dropdown_trigger" type="button">{{ user_avatar(g.user, url_for('avatar', uid=g.user['id']), 'av_nav') }} {{ g.user['nickname'] }} <span class="wallet" title="钱包余额">{{ fmt_money(money_balance) }}</span> ▾</button>
@@ -106,12 +106,12 @@
 <footer id="footer">
   <div class="footer_content">
     <div class="footer_top">
-      <div class="footer_logo"><img class="footer_logo_img" src="{{ url_for('static', filename='images/logo-48.png') }}" alt=""><span class="logo_text">YQZXHUB</span><span class="logo_box">NEXT</span></div>
+      <div class="footer_logo"><img class="footer_logo_img" src="{{ url_for('static', filename='images/logo-48.png') }}" alt=""><span class="logo_text">Threstore</span></div>
       <div class="footer_text">
-        <p>© 2026 YQZXHUB NEXT。YOUR RESOURCE. YOUR HUB.</p>
+        <p>© 2026 Threstore。YOUR RESOURCE. YOUR HUB.</p>
       </div>
       <div class="footer_links">
-        <div><h6>YQZXHUB NEXT</h6><a href="{{ url_for('about') }}">关于 YQZXHUB NEXT</a><a href="{{ url_for('community') }}">社区</a><a href="{{ url_for('support') }}">客服</a><a href="{{ url_for('partner_dashboard') }}">开发者门户</a></div>
+        <div><h6>Threstore</h6><a href="{{ url_for('about') }}">关于 Threstore</a><a href="{{ url_for('community') }}">社区</a><a href="{{ url_for('support') }}">客服</a><a href="{{ url_for('partner_dashboard') }}">开发者门户</a></div>
         <div><h6>商店</h6><a href="{{ url_for('search') }}">全部作品</a><a href="{{ url_for('search', kind='software') }}">软件</a><a href="{{ url_for('points_shop') }}">点数商店</a></div>
         <div><h6>账户</h6>{% if g.user %}<a href="{{ url_for('library') }}">我的库</a><a href="{{ url_for('wallet') }}">钱包</a><a href="{{ url_for('wishlist') }}">愿望单</a>{% else %}<a href="{{ url_for('login') }}">登录</a><a href="{{ url_for('register') }}">注册</a>{% endif %}</div>
       </div>

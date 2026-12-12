@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}关于 - YQZXHUB NEXT{% endblock %}
+{% block title %}关于 - Threstore{% endblock %}
 {% block body_class %}about_page{% endblock %}
 {% block content %}
-<div class="page_header"><h1>关于 YQZXHUB NEXT</h1></div>
+<div class="page_header"><h1>关于 Threstore</h1></div>
 <div class="static_page_content">
   <section>
     <h2>关于我们</h2>
-    <p>YQZXHUB NEXT 是一个独立的游戏分发平台实现，提供作品托管、商店展示、购买结算、开发者入驻与团队共享等完整能力。平台采用人民币钱包作为主要结算方式，同时保留点数体系用于签到、成就与装饰奖励，两者互不混淆。</p>
+    <p>Threstore 是一个独立的游戏分发平台实现，提供作品托管、商店展示、购买结算、开发者入驻与团队共享等完整能力。平台采用人民币钱包作为主要结算方式，同时保留点数体系用于签到、成就与装饰奖励，两者互不混淆。</p>
     <p>本项目是开源学习与技术交流作品。界面布局参考了 Steam、WeGame、TapTap 等优秀产品的信息组织方式，但全部代码、样式与文案均为独立编写，不包含上述产品的源代码、商标图形或专有素材。</p>
   </section>
 
@@ -20,7 +20,7 @@
       <li>图像处理：Pillow（头像裁剪与图片校验）</li>
       <li>支付网关：微信支付 v2 Native 扫码、支付宝当面付，均支持测试模式（见 payment.py）</li>
       <li>生产架构：Gunicorn 23（WSGI）+ systemd（进程守护）+ Nginx（反向代理与静态直出）+ ufw + Certbot HTTPS</li>
-      <li>客户端：Electron 应用通过 REST API 对接 yqzxhubwork（成就、云存档、版本管理）</li>
+      <li>客户端：Electron 应用通过 REST API 对接 Threstore SDK（成就、云存档、版本管理）</li>
     </ul>
   </section>
 
@@ -38,7 +38,7 @@
 
   <section>
     <h2>版权与许可</h2>
-    <p>本项目源代码采用 <strong>MIT License</strong> 开源，版权所有 © 2026 YQZXHUB。你可以自由使用、复制、修改、合并、发布、分发、再许可或销售本软件副本，条件是保留版权声明与许可文本。软件按“原样”提供，不作任何明示或暗示的担保。</p>
+    <p>本项目源代码采用 <strong>MIT License</strong> 开源，版权所有 © 2026 Threstore。你可以自由使用、复制、修改、合并、发布、分发、再许可或销售本软件副本，条件是保留版权声明与许可文本。软件按“原样”提供，不作任何明示或暗示的担保。</p>
     <p>项目依赖的第三方组件（Flask、Werkzeug、Jinja2、requests、Pillow、Gunicorn、Nginx 等）分别遵循各自的开源许可证，其著作权归原作者所有；本项目仅通过包管理器引用，未修改其源码。详情见仓库 <code>requirements.txt</code> 与各上游项目文档。</p>
     <p>Steam 是 Valve Corporation 的商标，TapTap 是心动公司的商标，WeGame 是腾讯公司的商标。本项目与上述公司无任何关联，也不代表其立场。微信支付与支付宝的商标及支付服务归各自权利人所有；接入真实支付前，请自行向对应平台申请商户资质并遵守其协议。</p>
     <p>平台内的一切用户生成内容（作品、图片、文字、评测等）由上传者负责，需遵守当地法律法规。本项目不对用户内容的合法性承担责任。</p>

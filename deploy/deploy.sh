@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
 #
-# YQZXHUB 生产部署脚本：Gunicorn + systemd + Nginx + ufw + 可选 Certbot HTTPS
+# Threstore 生产部署脚本：Gunicorn + systemd + Nginx + ufw + 可选 Certbot HTTPS
 # 用法： sudo bash deploy/deploy.sh
 # 可选环境变量：
 #   DOMAIN=game.example.com  EMAIL=admin@example.com  sudo -E bash deploy/deploy.sh
-#   APP_DIR=/var/www/yqzxhub  WORKERS=4  REPO_URL=https://github.com/...
+#   APP_DIR=/var/www/threstore  WORKERS=4  REPO_URL=https://github.com/...
 #
 set -euo pipefail
 
-APP_DIR="${APP_DIR:-/var/www/yqzxhub}"
-SERVICE_USER="${SERVICE_USER:-yqzxhub}"
-SERVICE_NAME="yqzxhub"
-DB_DIR="/var/lib/yqzxhub"
-LOG_DIR="/var/log/yqzxhub"
+APP_DIR="${APP_DIR:-/var/www/threstore}"
+SERVICE_USER="${SERVICE_USER:-threstore}"
+SERVICE_NAME="threstore"
+DB_DIR="/var/lib/threstore"
+LOG_DIR="/var/log/threstore"
 WORKERS="${WORKERS:-4}"
 BIND_ADDR="127.0.0.1:8000"
-REPO_URL="${REPO_URL:-https://github.com/YQZXHUB-Studio/YQZXHUB.git}"
+REPO_URL="${REPO_URL:-https://github.com/YQZXHUB-Studio/Threstore.git}"
 DOMAIN="${DOMAIN:-}"
 EMAIL="${EMAIL:-admin@${DOMAIN:-example.com}}"
 
@@ -69,14 +69,14 @@ fi
 SECRET_KEY="$(openssl rand -hex 32)"
 
 log "6/8 写入 systemd 单元"
-sed -e "s#User=yqzxhub#User=${SERVICE_USER}#g" \
-    -e "s#Group=yqzxhub#Group=${SERVICE_USER}#g" \
-    -e "s#/var/www/yqzxhub#${APP_DIR}#g" \
-    -e "s#/var/lib/yqzxhub#${DB_DIR}#g" \
-    -e "s#/var/log/yqzxhub#${LOG_DIR}#g" \
+sed -e "s#User=threstore#User=${SERVICE_USER}#g" \
+    -e "s#Group=threstore#Group=${SERVICE_USER}#g" \
+    -e "s#/var/www/threstore#${APP_DIR}#g" \
+    -e "s#/var/lib/threstore#${DB_DIR}#g" \
+    -e "s#/var/log/threstore#${LOG_DIR}#g" \
     -e "s#--workers 4#--workers ${WORKERS}#g" \
     -e "s#REPLACE_WITH_RANDOM_64_HEX#${SECRET_KEY}#g" \
-    "${APP_DIR}/deploy/yqzxhub.service" > "/etc/systemd/system/${SERVICE_NAME}.service"
+    "${APP_DIR}/deploy/threstore.service" > "/etc/systemd/system/${SERVICE_NAME}.service"
 systemctl daemon-reload
 systemctl enable --now "${SERVICE_NAME}"
 sleep 2
@@ -87,8 +87,8 @@ fi
 
 log "7/8 配置 Nginx 反向代理"
 sed -e "s#你的域名或服务器IP#${DOMAIN:-_}#g" \
-    -e "s#/var/www/yqzxhub#${APP_DIR}#g" \
-    "${APP_DIR}/deploy/nginx-yqzxhub.conf" > "/etc/nginx/sites-available/${SERVICE_NAME}"
+    -e "s#/var/www/threstore#${APP_DIR}#g" \
+    "${APP_DIR}/deploy/threstore.conf" > "/etc/nginx/sites-available/${SERVICE_NAME}"
 ln -sf "/etc/nginx/sites-available/${SERVICE_NAME}" "/etc/nginx/sites-enabled/${SERVICE_NAME}"
 rm -f /etc/nginx/sites-enabled/default
 nginx -t

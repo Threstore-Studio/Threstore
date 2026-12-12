@@ -1,15 +1,15 @@
 {% extends "partner_base.html" %}
-{% block title %}{{ game.name }} · yqzxhubwork - YQZXHUB NEXT{% endblock %}
+{% block title %}{{ game.name }} · Threstore SDK - Threstore{% endblock %}
 {% block content %}
 <div class="app_layout">
   {% include "partner/_app_nav.html" %}
   <div class="app_main">
     <div class="panel">
-      <h2>yqzxhubwork</h2>
+      <h2>Threstore SDK</h2>
       <p class="hint">桌面客户端登录一次后读取这里的启动参数、存档方式和云存档配置。启动程序和安装类型在「版本管理」上传版本时按版本选择。服务端密钥不要放进游戏安装包。</p>
       <div class="overview_grid">
         <div class="overview_item"><span class="k">AppID</span><span class="v">{{ game.id }}</span></div>
-        <div class="overview_item"><span class="k">接口根路径</span><span class="v mono">/api/yqzxhubwork/v1</span></div>
+        <div class="overview_item"><span class="k">接口根路径</span><span class="v mono">/api/threstore/v1</span></div>
         <div class="overview_item"><span class="k">服务端密钥</span><span class="v sdk_key">{{ settings.api_key }}</span></div>
       </div>
       <form method="post" class="form_actions">
@@ -76,25 +76,25 @@
       {% endif %}
 
       <div class="panel">
-        <div class="form_actions"><button type="submit" class="btn_primary">保存 yqzxhubwork 配置</button></div>
+        <div class="form_actions"><button type="submit" class="btn_primary">保存 Threstore SDK 配置</button></div>
       </div>
     </form>
 
     <div class="panel">
       <h2>客户端调用顺序</h2>
-      <pre class="sdk_sample">POST /api/yqzxhubwork/v1/auth
+      <pre class="sdk_sample">POST /api/threstore/v1/auth
 {"username":"玩家账号","password":"密码","appid":{{ game.id }}}
 
-GET /api/yqzxhubwork/v1/apps/{{ game.id }}/install
+GET /api/threstore/v1/apps/{{ game.id }}/install
 Authorization: Bearer &lt;token&gt;
 
-GET /api/yqzxhubwork/v1/apps/{{ game.id }}/build
+GET /api/threstore/v1/apps/{{ game.id }}/build
 Authorization: Bearer &lt;token&gt;
 
-GET /api/yqzxhubwork/v1/apps/{{ game.id }}/cloud
-PUT /api/yqzxhubwork/v1/apps/{{ game.id }}/cloud/saves/slot1.sav
-DELETE /api/yqzxhubwork/v1/apps/{{ game.id }}/cloud/saves/slot1.sav</pre>
-      <p class="hint">旧接口前缀 /api/yqzxwork/v1 仍然可用，推荐新接入使用 /api/yqzxhubwork/v1。</p>
+GET /api/threstore/v1/apps/{{ game.id }}/cloud
+PUT /api/threstore/v1/apps/{{ game.id }}/cloud/saves/slot1.sav
+DELETE /api/threstore/v1/apps/{{ game.id }}/cloud/saves/slot1.sav</pre>
+      <p class="hint">旧接口前缀 /api/yqzxwork/v1 仍然可用，推荐新接入使用 /api/threstore/v1。</p>
     </div>
 
     <div class="panel">

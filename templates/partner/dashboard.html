@@ -1,11 +1,11 @@
 {% extends "partner_base.html" %}
-{% block title %}仪表盘 - YQZXHUB NEXT{% endblock %}
+{% block title %}仪表盘 - Threstore{% endblock %}
 {% block content %}
 <div class="partner_content">
   <div class="dashboard_head">
     <div>
       <h1>您好，{{ g.user['nickname'] }}</h1>
-      <p>欢迎来到 YQZXHUB NEXT 开发者门户。在这里管理您的游戏与应用。</p>
+      <p>欢迎来到 Threstore 开发者门户。在这里管理您的游戏与应用。</p>
     </div>
     <div class="head_actions">
       {% if not has_individual %}
@@ -94,7 +94,7 @@
     </div>
 
     <div class="news_panel">
-      <h2>YQZXHUB NEXT 新闻</h2>
+      <h2>Threstore 新闻</h2>
       {% for d, t, b in news %}
       <div class="news_item">
         <div class="news_date">{{ d }}</div>

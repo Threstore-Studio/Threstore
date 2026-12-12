@@ -1,13 +1,13 @@
 {% extends "partner_base.html" %}
-{% block title %}{{ game.name }} · 成就管理 - YQZXHUB NEXT{% endblock %}
+{% block title %}{{ game.name }} · 成就管理 - Threstore{% endblock %}
 {% block content %}
 <div class="app_layout">
   {% include "partner/_app_nav.html" %}
   <div class="app_main">
     <div class="panel">
       <h2>成就管理</h2>
-      <p class="hint">为「{{ game.name }}」配置成就。玩家通过 yqzxhubwork API 解锁后可获得点数与经验，可用于游戏内的成就系统。</p>
-      <p class="hint mono">API：GET /api/yqzxhubwork/v1/apps/{{ game.id }}/achievements · POST .../achievements/&lt;code&gt;/unlock</p>
+      <p class="hint">为「{{ game.name }}」配置成就。玩家通过 Threstore SDK API 解锁后可获得点数与经验，可用于游戏内的成就系统。</p>
+      <p class="hint mono">API：GET /api/threstore/v1/apps/{{ game.id }}/achievements · POST .../achievements/&lt;code&gt;/unlock</p>
     </div>
 
     <div class="panel">

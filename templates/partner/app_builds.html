@@ -1,5 +1,5 @@
 {% extends "partner_base.html" %}
-{% block title %}{{ game.name }} · 版本管理 - YQZXHUB NEXT{% endblock %}
+{% block title %}{{ game.name }} · 版本管理 - Threstore{% endblock %}
 {% block content %}
 <div class="app_layout">
   {% include "partner/_app_nav.html" %}
@@ -24,7 +24,7 @@
 
     <div class="panel">
       <h2>上传新版本</h2>
-      <p class="hint">支持 zip、7z、pak、bin、json、txt、exe、msi、bat、cmd，单个文件不超过 2GB。每个版本单独选择安装类型、启动程序与灰度比例。存档位置沿用 yqzxhubwork 配置。</p>
+      <p class="hint">支持 zip、7z、pak、bin、json、txt、exe、msi、bat、cmd，单个文件不超过 2GB。每个版本单独选择安装类型、启动程序与灰度比例。存档位置沿用 Threstore SDK 配置。</p>
       <form method="post" enctype="multipart/form-data" id="build_upload_form" action="{{ url_for('partner_app_build_upload', gid=game.id) }}">
         <input type="hidden" name="csrf" value="{{ csrf_token }}">
         <input type="hidden" name="action" value="upload">

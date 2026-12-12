@@ -1,18 +1,18 @@
-# YQZXHUB NEXT
+# Threstore
 
 一个基于 Flask 的开源游戏分发平台，提供玩家商店、开发者门户和管理控制台，采用人民币钱包结算并保留独立的点数成长体系。
 
 <p>
-  <a href="https://github.com/YQZXHUB-Studio/YQZXHUB/stargazers">
-    <img src="https://img.shields.io/github/stars/YQZXHUB-Studio/YQZXHUB?style=for-the-badge&logo=github&label=stars" alt="Stars">
+  <a href="https://github.com/YQZXHUB-Studio/Threstore/stargazers">
+    <img src="https://img.shields.io/github/stars/YQZXHUB-Studio/Threstore?style=for-the-badge&logo=github&label=stars" alt="Stars">
   </a>
-  <a href="https://github.com/YQZXHUB-Studio/YQZXHUB/network/members">
-    <img src="https://img.shields.io/github/forks/YQZXHUB-Studio/YQZXHUB?style=for-the-badge&logo=github&label=forks" alt="Forks">
+  <a href="https://github.com/YQZXHUB-Studio/Threstore/network/members">
+    <img src="https://img.shields.io/github/forks/YQZXHUB-Studio/Threstore?style=for-the-badge&logo=github&label=forks" alt="Forks">
   </a>
-  <a href="https://github.com/YQZXHUB-Studio/YQZXHUB/issues">
-    <img src="https://img.shields.io/github/issues/YQZXHUB-Studio/YQZXHUB?style=for-the-badge&logo=github&label=issues" alt="Issues">
+  <a href="https://github.com/YQZXHUB-Studio/Threstore/issues">
+    <img src="https://img.shields.io/github/issues/YQZXHUB-Studio/Threstore?style=for-the-badge&logo=github&label=issues" alt="Issues">
   </a>
-  <img src="https://img.shields.io/github/license/YQZXHUB-Studio/YQZXHUB?style=for-the-badge&label=license" alt="License">
+  <img src="https://img.shields.io/github/license/YQZXHUB-Studio/Threstore?style=for-the-badge&label=license" alt="License">
   <img src="https://img.shields.io/badge/Python-3.11-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python">
   <img src="https://img.shields.io/badge/Flask-3.1.3-000000?style=for-the-badge&logo=flask&logoColor=white" alt="Flask">
 </p>
@@ -21,8 +21,8 @@
   <tr>
     <td width="50%" valign="top">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="https://github-readme-stats.vercel.app/api/pin/?username=YQZXHUB-Studio&repo=YQZXHUB&theme=github_dark&show_owner=true">
-        <img src="https://github-readme-stats.vercel.app/api/pin/?username=YQZXHUB-Studio&repo=YQZXHUB&show_owner=true" alt="YQZXHUB NEXT 项目卡片">
+        <source media="(prefers-color-scheme: dark)" srcset="https://github-readme-stats.vercel.app/api/pin/?username=YQZXHUB-Studio&repo=Threstore&theme=github_dark&show_owner=true">
+        <img src="https://github-readme-stats.vercel.app/api/pin/?username=YQZXHUB-Studio&repo=Threstore&show_owner=true" alt="Threstore 项目卡片">
       </picture>
     </td>
     <td width="50%" valign="top">
@@ -50,7 +50,7 @@
 
 ## 项目简介
 
-YQZXHUB NEXT 是一个可自托管的游戏分发平台，涵盖面向玩家的商店、社区与个人中心，面向开发者的作品托管门户，以及面向运营的管理后台。后端使用 Python 与 Flask，数据库采用 SQLite，前端为原生 HTML、CSS 与 JavaScript，无构建步骤，部署和二次开发成本较低。
+Threstore 是一个可自托管的游戏分发平台，涵盖面向玩家的商店、社区与个人中心，面向开发者的作品托管门户，以及面向运营的管理后台。后端使用 Python 与 Flask，数据库采用 SQLite，前端为原生 HTML、CSS 与 JavaScript，无构建步骤，部署和二次开发成本较低。
 
 平台采用双货币体系：人民币钱包用于游戏购买与开发者分成结算，点数仅用于签到奖励与装饰物品兑换，两者相互独立。支付网关支持微信支付 Native 扫码与支付宝当面付，并内置测试模式，便于在未配置商户资质时演示完整交易流程。
 
@@ -86,8 +86,8 @@ YQZXHUB NEXT 是一个可自托管的游戏分发平台，涵盖面向玩家的�
 环境要求：Python 3.8 及以上（推荐 3.11），无需 Redis 或消息队列。
 
 ```bash
-git clone https://github.com/YQZXHUB-Studio/YQZXHUB.git
-cd YQZXHUB
+git clone https://github.com/YQZXHUB-Studio/Threstore.git
+cd Threstore
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
@@ -119,7 +119,7 @@ sudo DOMAIN=game.example.com EMAIL=admin@example.com bash deploy/deploy.sh
 | [LICENSE](LICENSE) | MIT 许可证全文 |
 | [requirements.txt](requirements.txt) | 依赖及锁定版本 |
 
-客户端 REST API 端点说明见下文目录结构后的 API 章节，或查阅 `app.py` 中 `/api/yqzxhubwork/v1/*` 路由。
+客户端 REST API 端点说明见下文目录结构后的 API 章节，或查阅 `app.py` 中 `/api/threstore/v1/*` 路由。
 
 ## 目录结构
 
@@ -169,7 +169,7 @@ YQZX-web/
 
 ### 本项目
 
-源代码采用 [MIT License](LICENSE) 开源，版权所有 2026 YQZXHUB。允许自由使用、复制、修改、合并、发布、分发、再许可或销售软件副本，条件是保留版权声明与许可文本。软件按“原样”提供，不作任何明示或暗示的担保。
+源代码采用 [MIT License](LICENSE) 开源，版权所有 2026 Threstore。允许自由使用、复制、修改、合并、发布、分发、再许可或销售软件副本，条件是保留版权声明与许可文本。软件按“原样”提供，不作任何明示或暗示的担保。
 
 ### 第三方组件
 
@@ -210,7 +210,7 @@ Steam 是 Valve Corporation 的商标，TapTap 是心动公司的商标，WeGame
 ## 星标趋势
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=YQZXHUB-Studio/YQZXHUB&type=Date&theme=dark">
-  <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=YQZXHUB-Studio/YQZXHUB&type=Date&theme=light">
-  <img src="https://api.star-history.com/svg?repos=YQZXHUB-Studio/YQZXHUB&type=Date" alt="Star History Chart">
+  <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=YQZXHUB-Studio/Threstore&type=Date&theme=dark">
+  <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=YQZXHUB-Studio/Threstore&type=Date&theme=light">
+  <img src="https://api.star-history.com/svg?repos=YQZXHUB-Studio/Threstore&type=Date" alt="Star History Chart">
 </picture>

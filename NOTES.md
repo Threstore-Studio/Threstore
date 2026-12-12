@@ -1,6 +1,6 @@
-# YQZXHUB NEXT
+# Threstore
 
-视觉复刻公开数字商店的信息架构（精选轮播、折扣、分类、新品/热销标签页），内容、品牌和结算都换成 YQZXHUB NEXT。没有抓取原站脚本、样式或图片；封面与截图由开发者在门户上传（未上传时显示占位图），点数商店商品图由服务端内联 SVG 生成。
+视觉复刻公开数字商店的信息架构（精选轮播、折扣、分类、新品/热销标签页），内容、品牌和结算都换成 Threstore。没有抓取原站脚本、样式或图片；封面与截图由开发者在门户上传（未上传时显示占位图），点数商店商品图由服务端内联 SVG 生成。
 
 - 复杂度：L2 内容站。模式：视觉复刻 + 内容替换。
 - 货币已去掉。游戏标价、购物车、订单和开发者定价都用点数。
@@ -27,7 +27,7 @@
 - 游戏上架审核：`games.status` 取 `draft / pending / approved / rejected / offline`（旧数据迁移为 approved）。新建应用为草稿；开发者在商店页面「提交审核」（需名称与简短介绍），状态变 `pending`；管理员在「上架审核」（/admin/game-reviews，侧边栏带待审数量）通过 / 拒绝（原因写 `review_note` 并反馈给开发者）。商店查询（首页、搜索、客户端 API）默认只返回 `approved`；非上架游戏的商店页仅拥有者和管理员可预览；管理员还可对已上架游戏下架 / 重新上架。状态变化同步写入 `settings.json` 的 `website.status / review_note`。
 - 开发者门户「版本管理」（/partner/app/&lt;appid&gt;/builds，仿 TapTap 开发者中心）：负责文件包的版本管理与上传。上传项为版本号 + 渠道 + 安装类型 + 静默安装参数 + 启动程序 + 文件包，单个文件上限 2GB，XHR 实时上传进度条；安装类型、安装参数和启动程序按版本写入 `builds` 表，每个版本可以选择不同方式。存档位置仍在 YQZXWORK 页面维护（应用级），版本管理页显示存档位置摘要和每个版本的安装方式、启动程序。上传走 XHR 时服务端返回 JSON，校验错误直接显示在上传区，成功后才刷新版本列表。上传时按本版本的安装类型校验：压缩包只接受 zip 并检查有效性、`..`/绝对路径、包内可执行文件；静默安装接受 exe/msi/bat/cmd 且参数必填；其他文件不解压不检查。安装位置固定为 `yqzxapp/common/&lt;appid&gt;`。按版本号 / 渠道（正式 / 测试 / 内测草稿）/ 状态（已发布 / 草稿）列出，支持发布、转草稿、下载、删除。客户端把 `save_dir` 作为默认存档位置（玩家在库页面仍可覆盖）。「商店页面」新增「商店版本」：从版本管理里选择一个文件包上架（写 `games.current_build_id`），客户端按该版本的安装类型执行，也可取消指定回退到最新已发布版本。文件包与商店信息同步写入 `uploads/apps/&lt;appid&gt;/settings.json`（`GET /partner/app/&lt;appid&gt;/settings.json` 可查看），包含 website、version（含 current_build_id / current_version）、packages（含 method/installer_args）、sdk 字段。
 - 网页直接下载：游戏详情页购买框新增「下载」按钮（未登录跳登录；免费游戏首次下载自动加入库并累计销量）。`GET /app/<appid>/download` 下载商店当前上架版本的文件包，走 `_send_build`：Flask 1.1.0 / Werkzeug 0.15.6 兼容的 `send_file(attachment_filename=...)`，支持 Range 断点续传（206 / 416）与流式输出大文件；中文文件名同时提供 ASCII 回退名与 RFC 5987 `filename*`，避免旧版 Werkzeug 写响应头时的 latin-1 报错。
-- 客户端唤起安装：游戏页「安装」按钮尝试打开 `yqzxhub://install/<appid>`；3 秒内未成功唤起则自动下载客户端（`GET /client/download` 提供 `client/dist/YQZX-client-win7.zip`，同样支持 Range）。客户端启动时在 HKCU 注册 `yqzxhub://` 协议并指向 `start.bat "%1"`；已运行时通过 `client.url` 找到实例并 POST `/api/protocol` 交给运行中的窗口处理，未运行时处理启动参数并在 boot 后安装。`session.acquireAndInstall` 会先调用 `POST /api/client/v1/library/add` 把免费应用加入库（校验上架/未发行），再走标准下载安装流程。网页「网页下载」保留为直接下载文件包的备用入口。
+- 客户端唤起安装：游戏页「安装」按钮尝试打开 `threstore://install/<appid>`；3 秒内未成功唤起则自动下载客户端（`GET /client/download` 提供 `client/dist/YQZX-client-win7.zip`，同样支持 Range）。客户端启动时在 HKCU 注册 `threstore://` 协议并指向 `start.bat "%1"`；已运行时通过 `client.url` 找到实例并 POST `/api/protocol` 交给运行中的窗口处理，未运行时处理启动参数并在 boot 后安装。`session.acquireAndInstall` 会先调用 `POST /api/client/v1/library/add` 把免费应用加入库（校验上架/未发行），再走标准下载安装流程。网页「网页下载」保留为直接下载文件包的备用入口。
 - 客户端解压兼容：`client/lib/content.js` 的 zip 解析支持**数据描述符**（flag bit 3）与 **ZIP64**（EOCD64、中央目录 0x0001 扩展里的 64 位大小/偏移）；当数据描述符导致大小未知时，按 `PK\x07\x08` 定位压缩流。已用 Python 流式 zip、ZIP64+描述符、未知大小描述符等样本验证，解压结果一致；分发包 `client/dist/YQZX-client-win7.zip` 已同步重新打包。
 - Windows 7 使用包内自带的 Node.js 16.20.2 与 Electron 22.3.27（Chromium 108），不需要另外安装；Windows 10/11 也兼容。窗口是 Chromium，不再使用 IE/mshta。客户端界面保持 ES5 + XMLHttpRequest。
 - 打包：`client\dist\YQZX-client-win7.zip` 已自带 Node.js 16.20.2 和 Electron 22.3.27，解压后双击 `start.bat` 即可；`client\dist\YQZX-client-win7\` 是同一份未压缩目录。zip 用 Python `zipfile` 重新打包，所有条目都不带数据描述符。
@@ -36,11 +36,11 @@
 
 ---
 
-## YQZXHUB NEXT · 开发者门户增强（yqzxhubwork）
+## Threstore · 开发者门户增强（Threstore SDK）
 
 本次在开发者门户基础上做了以下改造，整体采用**黑白简洁风**（深色顶栏 + 白卡片 + 灰底，状态色统一为灰度）：
 
-- **yqzxhubwork 品牌升级**：SDK 页与接口统一升级为 `yqzxhubwork`，新接口前缀 `/api/yqzxhubwork/v1`（auth / install / build / cloud）。旧前缀 `/api/yqzxwork/v1` 全部保留为兼容路由，客户端无需立即改动。函数名、端点名保持 `yqzxwork_*` 不变以免破坏 `url_for`。
+- **Threstore SDK 品牌升级**：SDK 页与接口统一升级为 `Threstore SDK`，新接口前缀 `/api/threstore/v1`（auth / install / build / cloud）。旧前缀 `/api/yqzxwork/v1` 全部保留为兼容路由，客户端无需立即改动。函数名、端点名保持 `yqzxwork_*` 不变以免破坏 `url_for`。
 - **存档方式优化**：
   - 存档模式可选「本地 + 云（默认，双保险）/ 仅本地 / 仅云」；`sdk_settings.save_mode`、`save_paths`（多路径，每行一个，支持 `%APPDATA%` 等环境变量与通配符）、`save_dir`、`cloud_root`、`cloud_quota` 均可配置。
   - 云存档从「代码强制关闭」改为可开关：开发者可开启/关闭、设云端根目录、配置每玩家配额（1–256MB）。单文件上限 4MB 且不超过配额。客户端 auth 会返回 `cloud` 与 `save_mode`，install 返回 `save_paths`/`save_mode`/`cloud`/`cloud_root`，`settings.json` 的 `sdk` 段同步这些字段。
@@ -50,7 +50,7 @@
   - 评测与反馈 `/partner/app/<id>/reviews`：查看玩家评测并公开回复/删回复；回复显示在商店评测下方。
   - 版本灰度发布：上传时填灰度比例，`builds.rollout_percent`；按玩家稳定哈希放量，未命中回退到上一个全量版本；版本列表显示灰度徽标并可随时调整。
   - 公告运营 `/partner/app/<id>/announcements`：发布/下架/删除公告，已发布公告显示在商店游戏详情页顶部。
-- 侧边栏补齐入口：数据看板、评测与反馈、公告运营、yqzxhubwork。
+- 侧边栏补齐入口：数据看板、评测与反馈、公告运营、Threstore SDK。
 
 ### 依赖说明
 原 requirements 固定的是 Flask 1.1 / Werkzeug 0.15（Python 3.7 时代），在 Python 3.11 上用现代版本（Flask 3.x / Werkzeug 3.x / Pillow 12）验证通过；`send_file` 已做 `download_name` / `attachment_filename` 双兼容。
@@ -164,7 +164,7 @@
 - **站点设置（管理后台 `/admin/settings`）**：新增 `site_settings` 表（key-value）与 5 类设置，管理员可视化配置：
   - **页面布局**：商店首页 10 个板块的显隐与拖动排序（`home_sections`）；`index.html` 每个板块按 `active_home_sections()` 控制渲染。
   - **视觉样式**：强调色 / 页面底色 / 圆角（`theme`），`theme_css()` 生成覆盖 `:root` 变量的 CSS 注入 `base.html`，全站即时生效，颜色值做正则白名单校验防注入。
-  - **权限开关**：网页下载、客户端安装包下载、客户端 API、yqzxhubwork API、注册、社区、评测、点数商店、开发者入驻共 9 项（`permissions`）；`before_request` 统一拦截 API 开关（返回 503），各业务路由按开关拦截。`client_download` 等入口也纳入。
+  - **权限开关**：网页下载、客户端安装包下载、客户端 API、Threstore SDK API、注册、社区、评测、点数商店、开发者入驻共 9 项（`permissions`）；`before_request` 统一拦截 API 开关（返回 503），各业务路由按开关拦截。`client_download` 等入口也纳入。
   - **积分与经验规则**（`points_rules`）：管理员可配置登录/发评论/社区回复/社区发文/被下载/签到/连签的点数与经验，以及升级经验、每日社区经验上限。
   - **点数商店推荐**（`point_picks` / `shop_featured`）：管理员指定物品 code，控制商店首页「点数精选」与点数商店页顶部「精选推荐」。
 - **积分与等级体系重构**：
@@ -172,8 +172,8 @@
   - **点数规则**：每日首次登录 +100（登录奖励）、发评论 +50、社区回复 +50、社区发文 +200、应用被下载给开发者 +400（按 下载者+游戏 去重防刷）、签到 +50、连签额外 +100。
   - **经验规则**：与点数对应，另外签到 +50、连签 +100；**评论/社区发文每日经验上限 200**（`community=True` 自动截断）；**200 经验升 1 级**。`level_info()` 统一计算，`_profile_data`、个人主页、钱包页、`_client_profile` 均改用经验等级。
 - **点数商店 UI 改版**（`points_shop.html` + `store.css`）：按游戏/系列分组，**每个分类一整排、横向可滑动卡片**（滚轮横向滚动 + 拖拽），排不下用滚动不挤压；顶部「精选推荐」由管理员指定。CSS 版本 store v24。
-- **团队应用共享**：新增 `game_shares` 表；应用拥有者可在 `/partner/app/<gid>/share` 把应用共享给其他已认证开发者，对方即可共同管理（商店/版本/成就/yqzxhubwork）。`can_manage_game()` 统一判定拥有或共享，`get_owned_game()` 放行共享者；侧栏新增「应用共享」入口。
-- **成就系统**：新增 `achievements`/`user_achievements` 表；开发者在 `/partner/app/<gid>/achievements` 配置成就（编号/名称/图标/奖励点数/经验）；yqzxhubwork 新增 `GET .../achievements`（含解锁状态）与 `POST .../achievements/<code>/unlock`（幂等解锁、发放点数与经验），新旧 API 路径兼容。
+- **团队应用共享**：新增 `game_shares` 表；应用拥有者可在 `/partner/app/<gid>/share` 把应用共享给其他已认证开发者，对方即可共同管理（商店/版本/成就/Threstore SDK）。`can_manage_game()` 统一判定拥有或共享，`get_owned_game()` 放行共享者；侧栏新增「应用共享」入口。
+- **成就系统**：新增 `achievements`/`user_achievements` 表；开发者在 `/partner/app/<gid>/achievements` 配置成就（编号/名称/图标/奖励点数/经验）；Threstore SDK 新增 `GET .../achievements`（含解锁状态）与 `POST .../achievements/<code>/unlock`（幂等解锁、发放点数与经验），新旧 API 路径兼容。
 - **云存档优化**：新增 `cloud_save_versions` 表；PUT 覆盖前归档旧版本（保留 5 个），新增 `GET .../versions` 版本列表、`POST .../restore` 回滚；下载响应带 MD5 ETag，列表含版本数；DELETE 清理历史。
 - **验证**：`test_bigfeature.py` / `test_deep.py` 全部通过（站点设置保存、等级升级、经验上限、登录/签到/连签、成就解锁、云存档版本与回滚、下载奖励与去重、布局显隐、权限开关 503、各页面 200）；Playwright 截图确认点数商店分类横排、站点设置五分区、成就页、钱包页等级经验展示。交付库仍为空库（0 用户 / 0 游戏）。
 

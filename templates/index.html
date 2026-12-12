@@ -5,7 +5,7 @@
 {% if not has_games %}
 <div class="empty_state store_empty">
   <h2>商店暂无游戏</h2>
-  <p>游戏由开发者在 YQZXHUB NEXT 门户中创建并发行。点数商店仍然可以浏览。</p>
+  <p>游戏由开发者在 Threstore 门户中创建并发行。点数商店仍然可以浏览。</p>
   <p><a class="btn_blue" href="{{ url_for('points_shop') }}">前往点数商店</a></p>
   <a class="btn_blue" href="{{ url_for('partner_dashboard') }}">前往开发者门户创建游戏</a>
 </div>
@@ -92,7 +92,7 @@
   {# ---------------- 活动横幅 ---------------- #}
   {% if 'event_banner' in show %}
   <a class="event_banner" href="{{ url_for('points_shop') }}">
-    <div class="event_title">YQZXHUB NEXT 点数季</div>
+    <div class="event_title">Threstore 点数季</div>
     <div class="event_sub">游戏和软件免费获取，点数只用来兑换个人资料背景、边框和表情</div>
   </a>
   {% endif %}

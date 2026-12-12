@@ -1,4 +1,4 @@
-"""YQZXHUB NEXT 游戏商店 —— 仿 Steam 商店界面与功能的 Flask 1.1 应用（Python 3.7）。"""
+"""Threstore 游戏商店 —— 仿 Steam 商店界面与功能的 Flask 1.1 应用（Python 3.7）。"""
 import functools
 import hashlib
 import io
@@ -30,7 +30,7 @@ BUILD_MAX_BYTES = 2 * 1024 * 1024 * 1024  # 版本管理：单个文件包上限
 CLOUD_VERSION_KEEP = 5  # 云存档：每个存档保留的历史版本数量
 app.config.update(
     SECRET_KEY=os.environ.get("SECRET_KEY") or "dev-change-me-yqzx",
-    # 生产环境把数据库放到 Web 根目录之外（如 /var/lib/yqzxhub/store.db），避免被静态服务直接下载。
+    # 生产环境把数据库放到 Web 根目录之外（如 /var/lib/threstore/store.db），避免被静态服务直接下载。
     DATABASE=os.environ.get("DATABASE") or os.path.join(BASE_DIR, "store.db"),
     SEND_FILE_MAX_AGE_DEFAULT=3600,
     MAX_CONTENT_LENGTH=BUILD_MAX_BYTES + 16 * 1024 * 1024,
@@ -285,7 +285,7 @@ PERMISSION_FLAGS = [
     ("web_download", "网页端游戏下载", True),
     ("client_download", "客户端安装包下载", True),
     ("client_api", "客户端 API（/api/client）", True),
-    ("yqzxwork_api", "yqzxhubwork API", True),
+    ("yqzxwork_api", "Threstore 客户端 API", True),
     ("registration", "用户注册", True),
     ("community", "社区发帖与回复", True),
     ("reviews", "游戏评测发布", True),
@@ -831,18 +831,18 @@ def load_user():
     if client_port and 0 < client_port < 65536:
         session["client_port"] = client_port
     if request.method == "POST" and not (
-            (request.path.startswith("/api/yqzxwork/") or request.path.startswith("/api/yqzxhubwork/")
+            (request.path.startswith("/api/yqzxwork/") or request.path.startswith("/api/yqzxhubwork/") or request.path.startswith("/api/threstore/")
              or request.path.startswith("/api/client/") or request.path.startswith("/pay/notify/"))):
         token = request.form.get("csrf") or request.headers.get("X-CSRF-Token")
         if token != session["csrf"]:
             abort(400, "CSRF 校验失败，请刷新页面重试。")
-    # 权限开关：客户端 API / yqzxhubwork API 被管理员关闭时统一返回 503。
+    # 权限开关：客户端 API / Threstore SDK API 被管理员关闭时统一返回 503。
     try:
         if request.path.startswith("/api/client/") and not permission_enabled("client_api"):
             return jsonify(ok=False, error="管理员已关闭客户端 API。"), 503
-        if (request.path.startswith("/api/yqzxwork/") or request.path.startswith("/api/yqzxhubwork/")) \
+        if (request.path.startswith("/api/yqzxwork/") or request.path.startswith("/api/yqzxhubwork/") or request.path.startswith("/api/threstore/")) \
                 and not permission_enabled("yqzxwork_api"):
-            return jsonify(ok=False, error="管理员已关闭 yqzxhubwork API。"), 503
+            return jsonify(ok=False, error="管理员已关闭 Threstore 客户端 API。"), 503
     except Exception:
         # 首次初始化或迁移中的容错：数据库不可用时跳过开关检查。
         pass
@@ -978,7 +978,7 @@ def _placeholder_art_svg():
         '</linearGradient></defs>'
         '<rect width="460" height="215" fill="url(#g)"/>'
         '<text x="230" y="118" text-anchor="middle" font-family="Microsoft YaHei,Arial" '
-        'font-size="24" font-weight="700" fill="#3d5a75">YQZXHUB</text></svg>'
+        'font-size="24" font-weight="700" fill="#3d5a75">Threstore</text></svg>'
     )
 
 
@@ -1723,7 +1723,7 @@ def pay_checkout(order_no):
     pay_url = ""
     if request.method == "POST" and request.form.get("action") == "create":
         notify_base = request.host_url.rstrip("/")
-        subject = "YQZXHUB 钱包充值 {}".format(order_no)
+        subject = "Threstore 钱包充值 {}".format(order_no)
         if cfg.get("test_mode"):
             # 测试模式：二维码编码一个本地确认链接，供手机扫码后在本机继续。
             pay_url = url_for("pay_mock", order_no=order_no, _external=True)
@@ -3369,7 +3369,7 @@ def support():
     return render_template("support.html")
 
 
-# ---------------------------------------------------------------- YQZXHUB NEXT 门户
+# ---------------------------------------------------------------- Threstore 门户
 def _media_bundle(gid):
     """内部辅助函数：media bundle。
     """
@@ -4588,9 +4588,9 @@ def partner_app_builds(gid):
         if not launch_exe.lower().endswith(EXEC_EXTS):
             return upload_fail("启动程序需要以 .exe/.bat/.cmd 结尾。")
         if is_game and not save_dir:
-            return upload_fail("请先在 yqzxhubwork 页面填写存档位置，再上传文件包。")
+            return upload_fail("请先在 Threstore SDK 页面填写存档位置，再上传文件包。")
         if "\x00" in save_dir or ".." in save_dir.replace("\\", "/").split("/"):
-            return upload_fail("yqzxhubwork 里的存档位置不合法。")
+            return upload_fail("Threstore SDK 里的存档位置不合法。")
         if method == "archive" and ext != ".zip":
             return upload_fail("当前版本选择的安装类型是「压缩包直接解压」，请上传 zip，或修改本版本的安装类型。")
         if method == "installer" and ext not in (".exe", ".msi", ".bat", ".cmd"):
@@ -4953,7 +4953,7 @@ def partner_app_sdk(gid):
              cloud_enabled, quota_mb * 1024 * 1024, cloud_root, gid))
         db.commit()
         _write_app_settings(gid)
-        flash("yqzxhubwork 配置已保存。", "success")
+        flash("Threstore SDK 配置已保存。", "success")
         return redirect(url_for("partner_app_sdk", gid=gid))
     settings = ensure_sdk(db, gid)
     saves = db.execute(
@@ -4966,7 +4966,7 @@ def partner_app_sdk(gid):
 @app.route("/partner/app/<int:gid>/achievements", methods=["GET", "POST"])
 @login_required
 def partner_app_achievements(gid):
-    """开发者为应用配置成就；玩家通过 yqzxhubwork API 解锁。"""
+    """开发者为应用配置成就；玩家通过 Threstore SDK API 解锁。"""
     gm = get_owned_game(gid)
     db = get_db()
     if request.method == "POST":
@@ -5019,10 +5019,11 @@ def _require_client(appid):
     return row, None
 
 
+@app.route("/api/threstore/v1/auth", methods=["POST"])
 @app.route("/api/yqzxhubwork/v1/auth", methods=["POST"])
 @app.route("/api/yqzxwork/v1/auth", methods=["POST"])
 def yqzxwork_auth():
-    """处理请求 /api/yqzxhubwork/v1/auth。
+    """处理请求 /api/Threstore SDK/v1/auth。
     """
     payload = request.get_json(silent=True) or {}
     username = (payload.get("username") or "").strip()
@@ -5050,10 +5051,11 @@ def yqzxwork_auth():
                    save_mode=settings["save_mode"] if "save_mode" in settings.keys() else "both")
 
 
+@app.route("/api/threstore/v1/apps/<int:appid>/install")
 @app.route("/api/yqzxhubwork/v1/apps/<int:appid>/install")
 @app.route("/api/yqzxwork/v1/apps/<int:appid>/install")
 def yqzxwork_install(appid):
-    """处理请求 /api/yqzxhubwork/v1/apps/<int:appid>/install。
+    """处理请求 /api/Threstore SDK/v1/apps/<int:appid>/install。
     """
     row, err = _require_client(appid)
     if err:
@@ -5092,10 +5094,11 @@ def yqzxwork_install(appid):
     }, user_id=row["user_id"])
 
 
+@app.route("/api/threstore/v1/apps/<int:appid>/build")
 @app.route("/api/yqzxhubwork/v1/apps/<int:appid>/build")
 @app.route("/api/yqzxwork/v1/apps/<int:appid>/build")
 def yqzxwork_build(appid):
-    """处理请求 /api/yqzxhubwork/v1/apps/<int:appid>/build。
+    """处理请求 /api/Threstore SDK/v1/apps/<int:appid>/build。
     """
     row, err = _require_client(appid)
     if err:
@@ -5185,10 +5188,11 @@ def _cloud_file_for(appid, user_id, name):
     return jsonify(ok=True, name=safe, bytes=len(body), etag=hashlib.md5(body).hexdigest())
 
 
+@app.route("/api/threstore/v1/apps/<int:appid>/cloud", methods=["GET"])
 @app.route("/api/yqzxhubwork/v1/apps/<int:appid>/cloud", methods=["GET"])
 @app.route("/api/yqzxwork/v1/apps/<int:appid>/cloud", methods=["GET"])
 def yqzxwork_cloud_list(appid):
-    """处理请求 /api/yqzxhubwork/v1/apps/<int:appid>/cloud。
+    """处理请求 /api/Threstore SDK/v1/apps/<int:appid>/cloud。
     """
     row, err = _require_client(appid)
     if err:
@@ -5196,10 +5200,11 @@ def yqzxwork_cloud_list(appid):
     return _cloud_list_for(appid, row["user_id"])
 
 
+@app.route("/api/threstore/v1/apps/<int:appid>/cloud/<path:name>", methods=["GET", "PUT", "DELETE"])
 @app.route("/api/yqzxhubwork/v1/apps/<int:appid>/cloud/<path:name>", methods=["GET", "PUT", "DELETE"])
 @app.route("/api/yqzxwork/v1/apps/<int:appid>/cloud/<path:name>", methods=["GET", "PUT", "DELETE"])
 def yqzxwork_cloud_file(appid, name):
-    """处理请求 /api/yqzxhubwork/v1/apps/<int:appid>/cloud/<path:name>。
+    """处理请求 /api/Threstore SDK/v1/apps/<int:appid>/cloud/<path:name>。
     """
     row, err = _require_client(appid)
     if err:
@@ -5207,6 +5212,7 @@ def yqzxwork_cloud_file(appid, name):
     return _cloud_file_for(appid, row["user_id"], name)
 
 
+@app.route("/api/threstore/v1/apps/<int:appid>/cloud/<path:name>/versions", methods=["GET"])
 @app.route("/api/yqzxhubwork/v1/apps/<int:appid>/cloud/<path:name>/versions", methods=["GET"])
 @app.route("/api/yqzxwork/v1/apps/<int:appid>/cloud/<path:name>/versions", methods=["GET"])
 def yqzxwork_cloud_versions(appid, name):
@@ -5225,6 +5231,7 @@ def yqzxwork_cloud_versions(appid, name):
     } for v in versions])
 
 
+@app.route("/api/threstore/v1/apps/<int:appid>/cloud/<path:name>/restore", methods=["POST"])
 @app.route("/api/yqzxhubwork/v1/apps/<int:appid>/cloud/<path:name>/restore", methods=["POST"])
 @app.route("/api/yqzxwork/v1/apps/<int:appid>/cloud/<path:name>/restore", methods=["POST"])
 def yqzxwork_cloud_restore(appid, name):
@@ -5253,7 +5260,8 @@ def yqzxwork_cloud_restore(appid, name):
     return jsonify(ok=True, name=safe, version=version, bytes=v["size"])
 
 
-# ---------------------------------------------------------------- yqzxhubwork 成就 API
+# ---------------------------------------------------------------- Threstore SDK 成就 API
+@app.route("/api/threstore/v1/apps/<int:appid>/achievements", methods=["GET"])
 @app.route("/api/yqzxhubwork/v1/apps/<int:appid>/achievements", methods=["GET"])
 @app.route("/api/yqzxwork/v1/apps/<int:appid>/achievements", methods=["GET"])
 def yqzxwork_achievements(appid):
@@ -5275,6 +5283,7 @@ def yqzxwork_achievements(appid):
     } for a in rows])
 
 
+@app.route("/api/threstore/v1/apps/<int:appid>/achievements/<code>/unlock", methods=["POST"])
 @app.route("/api/yqzxhubwork/v1/apps/<int:appid>/achievements/<code>/unlock", methods=["POST"])
 @app.route("/api/yqzxwork/v1/apps/<int:appid>/achievements/<code>/unlock", methods=["POST"])
 def yqzxwork_achievement_unlock(appid, code):
@@ -5555,7 +5564,7 @@ def client_library():
 
 @app.route("/api/client/v1/library/add", methods=["POST"])
 def client_library_add():
-    """客户端通过 yqzxhub:// 安装链接获取免费应用时，先加入库。"""
+    """客户端通过 threstore:// 安装链接获取免费应用时，先加入库。"""
     user, err = _require_account()
     if err:
         return err

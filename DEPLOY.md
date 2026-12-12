@@ -1,4 +1,4 @@
-# YQZXHUB 生产部署指南
+# Threstore 生产部署指南
 
 把开发期的 `flask run` 换成生产级「三层架构」：
 
@@ -37,7 +37,7 @@ sudo bash deploy/deploy.sh
 ### 第一步：安装并试跑 Gunicorn
 
 ```bash
-cd /var/www/yqzxhub
+cd /var/www/threstore
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt      # 已含 gunicorn==23.0.0
@@ -57,31 +57,31 @@ curl -I http://127.0.0.1:8000/static/css/mono-ui.css   # 应返回 200
 
 ### 第二步：systemd 托管 Gunicorn
 
-单元文件已备好：`deploy/yqzxhub.service`。关键项：
+单元文件已备好：`deploy/threstore.service`。关键项：
 
 | 配置项 | 作用 |
 |---|---|
-| `User=yqzxhub` | 专用低权限账户，不用 root |
-| `WorkingDirectory=/var/www/yqzxhub` | 应用根目录 |
+| `User=threstore` | 专用低权限账户，不用 root |
+| `WorkingDirectory=/var/www/threstore` | 应用根目录 |
 | `Environment="PATH=.../venv/bin"` | 指向虚拟环境 |
 | `Environment="SECRET_KEY=..."` | 强随机密钥（部署脚本自动生成） |
-| `Environment="DATABASE=/var/lib/yqzxhub/store.db"` | 数据库在 Web 根目录之外 |
+| `Environment="DATABASE=/var/lib/threstore/store.db"` | 数据库在 Web 根目录之外 |
 | `ExecStart=... gunicorn -w 4 -b 127.0.0.1:8000 app:app` | 启动命令 |
 | `Restart=always` | **核心**：崩溃/重启后自动拉起 |
 
 ```bash
-sudo cp deploy/yqzxhub.service /etc/systemd/system/yqzxhub.service
+sudo cp deploy/threstore.service /etc/systemd/system/threstore.service
 # 先把文件里的 SECRET_KEY 占位符换成随机值：
-sudo sed -i "s#REPLACE_WITH_RANDOM_64_HEX#$(openssl rand -hex 32)#g" /etc/systemd/system/yqzxhub.service
+sudo sed -i "s#REPLACE_WITH_RANDOM_64_HEX#$(openssl rand -hex 32)#g" /etc/systemd/system/threstore.service
 sudo systemctl daemon-reload
-sudo systemctl enable --now yqzxhub
-systemctl status yqzxhub --no-pager
-journalctl -u yqzxhub -n 50            # 排错看日志
+sudo systemctl enable --now threstore
+systemctl status threstore --no-pager
+journalctl -u threstore -n 50            # 排错看日志
 ```
 
 ### 第三步：Nginx 反向代理
 
-配置见 `deploy/nginx-yqzxhub.conf`：
+配置见 `deploy/threstore.conf`：
 
 - `/` → `proxy_pass http://127.0.0.1:8000`（带标准转发头）。
 - `/static/` → `alias` 直出，缓存 30 天。
@@ -89,8 +89,8 @@ journalctl -u yqzxhub -n 50            # 排错看日志
 - 拦截 `.db/.sqlite/.sql/.env` 直链（深度防御）。
 
 ```bash
-sudo cp deploy/nginx-yqzxhub.conf /etc/nginx/sites-available/yqzxhub
-sudo ln -s /etc/nginx/sites-available/yqzxhub /etc/nginx/sites-enabled/yqzxhub
+sudo cp deploy/threstore.conf /etc/nginx/sites-available/threstore
+sudo ln -s /etc/nginx/sites-available/threstore /etc/nginx/sites-enabled/threstore
 sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t                          # 语法检查
 sudo systemctl reload nginx
@@ -119,7 +119,7 @@ sudo ufw status verbose
 ### 2. 数据库：别用 SQLite 扛生产并发
 
 **当前已做的安全措施**（本部署脚本已落实）：
-- 数据库放在 `/var/lib/yqzxhub/store.db`，**不在 Web 根目录内**，Nginx 也不会提供它。
+- 数据库放在 `/var/lib/threstore/store.db`，**不在 Web 根目录内**，Nginx 也不会提供它。
 - Nginx 显式拒绝 `.db/.sqlite/.sql/.env` 后缀的直接访问。
 - SQLite 单文件、写锁粒度粗，交易+签到+分成同时写时可能出现 `database is locked`。
 
@@ -150,7 +150,7 @@ sudo certbot --nginx -d game.example.com -m admin@example.com --agree-tos --redi
 sudo certbot renew --dry-run             # 验证自动续期（systemd timer 已自带）
 ```
 
-手动 SSL 配置参考 `deploy/nginx-yqzxhub-ssl.conf`，含 HSTS、X-Frame-Options 等安全响应头。
+手动 SSL 配置参考 `deploy/threstore-ssl.conf`，含 HSTS、X-Frame-Options 等安全响应头。
 
 ---
 
@@ -158,7 +158,7 @@ sudo certbot renew --dry-run             # 验证自动续期（systemd timer �
 
 | 检查项 | 命令 / 预期 |
 |---|---|
-| Gunicorn 在跑 | `systemctl is-active yqzxhub` → `active` |
+| Gunicorn 在跑 | `systemctl is-active threstore` → `active` |
 | 只绑本地端口 | `ss -ltnp \| grep 8000` → `127.0.0.1:8000` |
 | 崩溃自动拉起 | `sudo kill -9 <gunicorn master pid>`，几秒后 `systemctl status` 应恢复 active |
 | 反代生效 | `curl -I http://服务器IP/` → 200/302，响应头 `Server: nginx` |
@@ -171,10 +171,10 @@ sudo certbot renew --dry-run             # 验证自动续期（systemd timer �
 ## 常用运维命令
 
 ```bash
-systemctl status yqzxhub              # 看状态
-systemctl restart yqzxhub             # 改完代码后重启（gunicorn 不热重载）
-journalctl -u yqzxhub -f              # 实时日志
-tail -f /var/log/yqzxhub/error.log    # Gunicorn 错误日志
+systemctl status threstore              # 看状态
+systemctl restart threstore             # 改完代码后重启（gunicorn 不热重载）
+journalctl -u threstore -f              # 实时日志
+tail -f /var/log/threstore/error.log    # Gunicorn 错误日志
 tail -f /var/log/nginx/access.log     # 访问日志
 nginx -t && systemctl reload nginx    # 改 Nginx 配置后
 ```
@@ -182,8 +182,8 @@ nginx -t && systemctl reload nginx    # 改 Nginx 配置后
 ## 更新代码
 
 ```bash
-cd /var/www/yqzxhub
+cd /var/www/threstore
 git pull
 source venv/bin/activate && pip install -r requirements.txt
-sudo systemctl restart yqzxhub
+sudo systemctl restart threstore
 ```

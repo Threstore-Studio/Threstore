@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}结账 - YQZXHUB NEXT{% endblock %}
+{% block title %}结账 - Threstore{% endblock %}
 {% block body_class %}checkout_page{% endblock %}
 {% block content %}
 <div class="page_header"><h1>结账</h1></div>
@@ -27,7 +27,7 @@
         {% if total > 0 and g.user.money_cents < total %}
         <p class="error">余额不足，请先<a href="{{ url_for('recharge') }}">充值</a>后再购买。</p>
         {% else %}
-        <label><input type="checkbox" name="agree" required>我同意 YQZXHUB NEXT 用户协议和隐私政策</label>
+        <label><input type="checkbox" name="agree" required>我同意 Threstore 用户协议和隐私政策</label>
         <button type="submit" class="btn_white">{{ '确认支付 ' ~ fmt_money(total) if total > 0 else '免费获取' }}</button>
         {% endif %}
         <a href="{{ url_for('cart') }}" class="btn_grey">返回购物车</a>

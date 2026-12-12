@@ -1,4 +1,4 @@
-// YQZXHUB NEXT Store — 交互脚本（ES5，兼容 IE11 / Windows 7）
+// Threstore Store — 交互脚本（ES5，兼容 IE11 / Windows 7）
 (function () {
   'use strict';
 
@@ -414,7 +414,7 @@
     }
   }
 
-  // 安装按钮：尝试拉起 yqzxhub:// 客户端，未成功则下载客户端
+  // 安装按钮：尝试拉起 threstore:// 客户端，未成功则下载客户端
   function initInstallButtons() {
     var btn = document.getElementById('client_install_btn');
     if (!btn) return;
@@ -433,7 +433,7 @@
         if (document.hidden) launched();
       });
       try {
-        window.location.href = 'yqzxhub://install/' + encodeURIComponent(appid);
+        window.location.href = 'threstore://install/' + encodeURIComponent(appid);
       } catch (err) {
         launched();
         window.location.href = fallback;

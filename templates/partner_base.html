@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="csrf-token" content="{{ csrf_token }}">
-<title>{% block title %}YQZXHUB NEXT 门户 - YQZXHUB NEXT{% endblock %}</title>
+<title>{% block title %}Threstore 门户 - Threstore{% endblock %}</title>
 <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='images/icon.ico') }}">
 <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/favicon-32.png') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/partner.css') }}?v=20">
@@ -14,7 +14,7 @@
 <body class="partner">
 <header id="partner_header">
   <div class="partner_header_inner">
-    <a class="partner_logo" href="{{ url_for('partner_dashboard') }}"><img src="{{ url_for('static', filename='images/logo-48.png') }}" alt="YQZXHUB" class="brand_icon"><span>YQZXHUB NEXT</span></a>
+    <a class="partner_logo" href="{{ url_for('partner_dashboard') }}"><img src="{{ url_for('static', filename='images/logo-48.png') }}" alt="Threstore" class="brand_icon"><span>Threstore</span></a>
     <nav class="partner_nav">
       <a href="{{ url_for('partner_dashboard') }}" class="{% if request.endpoint == 'partner_dashboard' %}active{% endif %}">仪表盘</a>
       <a href="{{ url_for('partner_team') }}" class="{% if request.endpoint in ('partner_team', 'partner_new_developer', 'partner_team_invite_member', 'partner_team_invite_action') %}active{% endif %}">团队管理</a>

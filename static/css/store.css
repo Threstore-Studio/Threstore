@@ -1,5 +1,5 @@
 /* ============================================================
-   YQZXHUB NEXT Store — Steam 风格深色主题
+   Threstore Store — Steam 风格深色主题
    选择器与 templates/*.html 的实际类名一一对应
    ============================================================ */
 
@@ -2199,7 +2199,7 @@ body.chat_page #flash_area .flash { margin: 0; }
 }
 .app_header .header_content { z-index: 2; }
 
-/* ---------------- 开发者公告 / 回复（yqzxhubwork） ---------------- */
+/* ---------------- 开发者公告 / 回复（Threstore SDK） ---------------- */
 .game_announcement {
   background: #f5f5f5; border-left: 3px solid #111; padding: 12px 14px;
   margin-bottom: 8px; border-radius: 0 3px 3px 0;
