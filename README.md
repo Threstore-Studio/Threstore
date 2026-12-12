@@ -2,6 +2,38 @@
 
 一个基于 Flask 的开源游戏分发平台，提供玩家商店、开发者门户和管理控制台，采用人民币钱包结算并保留独立的点数成长体系。
 
+<p>
+  <a href="https://github.com/YQZXHUB-Studio/YQZXHUB/stargazers">
+    <img src="https://img.shields.io/github/stars/YQZXHUB-Studio/YQZXHUB?style=for-the-badge&logo=github&label=stars" alt="Stars">
+  </a>
+  <a href="https://github.com/YQZXHUB-Studio/YQZXHUB/network/members">
+    <img src="https://img.shields.io/github/forks/YQZXHUB-Studio/YQZXHUB?style=for-the-badge&logo=github&label=forks" alt="Forks">
+  </a>
+  <a href="https://github.com/YQZXHUB-Studio/YQZXHUB/issues">
+    <img src="https://img.shields.io/github/issues/YQZXHUB-Studio/YQZXHUB?style=for-the-badge&logo=github&label=issues" alt="Issues">
+  </a>
+  <img src="https://img.shields.io/github/license/YQZXHUB-Studio/YQZXHUB?style=for-the-badge&label=license" alt="License">
+  <img src="https://img.shields.io/badge/Python-3.11-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/Flask-3.1.3-000000?style=for-the-badge&logo=flask&logoColor=white" alt="Flask">
+</p>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://github-readme-stats.vercel.app/api/pin/?username=YQZXHUB-Studio&repo=YQZXHUB&theme=github_dark&show_owner=true">
+        <img src="https://github-readme-stats.vercel.app/api/pin/?username=YQZXHUB-Studio&repo=YQZXHUB&show_owner=true" alt="YQZXHUB NEXT 项目卡片">
+      </picture>
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://github-readme-stats.vercel.app/api/top-langs/?username=YQZXHUB-Studio&layout=compact&theme=github_dark">
+        <img src="https://github-readme-stats.vercel.app/api/top-langs/?username=YQZXHUB-Studio&layout=compact" alt="主要语言">
+      </picture>
+    </td>
+  </tr>
+</table>
+
 ## 目录
 
 - [项目简介](#项目简介)
@@ -14,6 +46,7 @@
 - [技术栈](#技术栈)
 - [版权与许可](#版权与许可)
 - [贡献](#贡献)
+- [星标趋势](#星标趋势)
 
 ## 项目简介
 
@@ -173,3 +206,11 @@ Steam 是 Valve Corporation 的商标，TapTap 是心动公司的商标，WeGame
 5. 提交 Pull Request
 
 请确保新增代码配有清晰的中文注释，并保持全站黑灰渐变的设计风格。
+
+## 星标趋势
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=YQZXHUB-Studio/YQZXHUB&type=Date&theme=dark">
+  <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=YQZXHUB-Studio/YQZXHUB&type=Date&theme=light">
+  <img src="https://api.star-history.com/svg?repos=YQZXHUB-Studio/YQZXHUB&type=Date" alt="Star History Chart">
+</picture>
