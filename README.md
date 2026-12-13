@@ -43,6 +43,7 @@ An open-source, self-hostable game distribution platform built with Flask. It sh
 - [Quick Start](#quick-start)
 - [Production Deployment](#production-deployment)
 - [Documentation](#documentation)
+- [Desktop Client](#desktop-client)
 - [Project Structure](#project-structure)
 - [Configuration](#configuration)
 - [Tech Stack](#tech-stack)
@@ -122,6 +123,12 @@ See [DEPLOY.md](DEPLOY.md) for the full step-by-step guide, firewall configurati
 | [requirements.txt](requirements.txt) | Dependencies and pinned versions |
 
 Client REST API endpoints are documented in `app.py` under the `/api/threstore/v1/*` routes. Legacy prefixes `/api/yqzxhubwork/v1/*` and `/api/yqzxwork/v1/*` remain available for backward compatibility.
+
+## Desktop Client
+
+The Windows / macOS / Linux client lives in a separate repository: **[Threstore-App](https://github.com/Threstore-Studio/Threstore-App)**.
+
+It implements a Steam-style install pipeline — chunked concurrent `Range` requests, resumable transfers, global bandwidth throttling, queue scheduling, SHA-256 verification and archive extraction — together with store browsing, library management, friends and chat, cloud saves and achievements.
 
 ## Project Structure
 
