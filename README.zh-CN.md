@@ -2,6 +2,12 @@
 
 [English](README.md) | **简体中文**
 
+<p align="center">
+  <a href="https://github.com/Threstore-Studio/Threstore">
+    <img src="docs/brand/banner.png" alt="Threstore" width="880">
+  </a>
+</p>
+
 一个基于 Flask 的开源游戏分发平台，提供玩家商店、开发者门户和管理控制台，采用人民币钱包结算并保留独立的点数成长体系。
 
 <p>

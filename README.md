@@ -2,6 +2,12 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
+<p align="center">
+  <a href="https://github.com/Threstore-Studio/Threstore">
+    <img src="docs/brand/banner.png" alt="Threstore" width="880">
+  </a>
+</p>
+
 An open-source, self-hostable game distribution platform built with Flask. It ships a player-facing store, a developer portal, and an admin console, settling purchases through a CNY wallet while keeping an independent points progression system.
 
 <p>
