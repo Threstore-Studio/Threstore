@@ -15,7 +15,7 @@ DB_DIR="/var/lib/threstore"
 LOG_DIR="/var/log/threstore"
 WORKERS="${WORKERS:-4}"
 BIND_ADDR="127.0.0.1:8000"
-REPO_URL="${REPO_URL:-https://github.com/YQZXHUB-Studio/Threstore.git}"
+REPO_URL="${REPO_URL:-https://github.com/Threstore-Studio/Threstore.git}"
 DOMAIN="${DOMAIN:-}"
 EMAIL="${EMAIL:-admin@${DOMAIN:-example.com}}"
 

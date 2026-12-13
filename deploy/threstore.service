@@ -1,6 +1,6 @@
 [Unit]
 Description=Threstore Game Store (Gunicorn WSGI)
-Documentation=https://github.com/YQZXHUB-Studio/Threstore
+Documentation=https://github.com/Threstore-Studio/Threstore
 After=network-online.target
 Wants=network-online.target
 

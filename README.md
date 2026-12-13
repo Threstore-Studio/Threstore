@@ -3,16 +3,16 @@
 一个基于 Flask 的开源游戏分发平台，提供玩家商店、开发者门户和管理控制台，采用人民币钱包结算并保留独立的点数成长体系。
 
 <p>
-  <a href="https://github.com/YQZXHUB-Studio/Threstore/stargazers">
-    <img src="https://img.shields.io/github/stars/YQZXHUB-Studio/Threstore?style=for-the-badge&logo=github&label=stars" alt="Stars">
+  <a href="https://github.com/Threstore-Studio/Threstore/stargazers">
+    <img src="https://img.shields.io/github/stars/Threstore-Studio/Threstore?style=for-the-badge&logo=github&label=stars" alt="Stars">
   </a>
-  <a href="https://github.com/YQZXHUB-Studio/Threstore/network/members">
-    <img src="https://img.shields.io/github/forks/YQZXHUB-Studio/Threstore?style=for-the-badge&logo=github&label=forks" alt="Forks">
+  <a href="https://github.com/Threstore-Studio/Threstore/network/members">
+    <img src="https://img.shields.io/github/forks/Threstore-Studio/Threstore?style=for-the-badge&logo=github&label=forks" alt="Forks">
   </a>
-  <a href="https://github.com/YQZXHUB-Studio/Threstore/issues">
-    <img src="https://img.shields.io/github/issues/YQZXHUB-Studio/Threstore?style=for-the-badge&logo=github&label=issues" alt="Issues">
+  <a href="https://github.com/Threstore-Studio/Threstore/issues">
+    <img src="https://img.shields.io/github/issues/Threstore-Studio/Threstore?style=for-the-badge&logo=github&label=issues" alt="Issues">
   </a>
-  <img src="https://img.shields.io/github/license/YQZXHUB-Studio/Threstore?style=for-the-badge&label=license" alt="License">
+  <img src="https://img.shields.io/github/license/Threstore-Studio/Threstore?style=for-the-badge&label=license" alt="License">
   <img src="https://img.shields.io/badge/Python-3.11-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python">
   <img src="https://img.shields.io/badge/Flask-3.1.3-000000?style=for-the-badge&logo=flask&logoColor=white" alt="Flask">
 </p>
@@ -21,14 +21,14 @@
   <tr>
     <td width="50%" valign="top">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="https://github-readme-stats.vercel.app/api/pin/?username=YQZXHUB-Studio&repo=Threstore&theme=github_dark&show_owner=true">
-        <img src="https://github-readme-stats.vercel.app/api/pin/?username=YQZXHUB-Studio&repo=Threstore&show_owner=true" alt="Threstore 项目卡片">
+        <source media="(prefers-color-scheme: dark)" srcset="https://github-readme-stats.vercel.app/api/pin/?username=Threstore-Studio&repo=Threstore&theme=github_dark&show_owner=true">
+        <img src="https://github-readme-stats.vercel.app/api/pin/?username=Threstore-Studio&repo=Threstore&show_owner=true" alt="Threstore 项目卡片">
       </picture>
     </td>
     <td width="50%" valign="top">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="https://github-readme-stats.vercel.app/api/top-langs/?username=YQZXHUB-Studio&layout=compact&theme=github_dark">
-        <img src="https://github-readme-stats.vercel.app/api/top-langs/?username=YQZXHUB-Studio&layout=compact" alt="主要语言">
+        <source media="(prefers-color-scheme: dark)" srcset="https://github-readme-stats.vercel.app/api/top-langs/?username=Threstore-Studio&layout=compact&theme=github_dark">
+        <img src="https://github-readme-stats.vercel.app/api/top-langs/?username=Threstore-Studio&layout=compact" alt="主要语言">
       </picture>
     </td>
   </tr>
@@ -86,7 +86,7 @@ Threstore 是一个可自托管的游戏分发平台，涵盖面向玩家的商�
 环境要求：Python 3.8 及以上（推荐 3.11），无需 Redis 或消息队列。
 
 ```bash
-git clone https://github.com/YQZXHUB-Studio/Threstore.git
+git clone https://github.com/Threstore-Studio/Threstore.git
 cd Threstore
 python3 -m venv venv
 source venv/bin/activate
@@ -210,7 +210,7 @@ Steam 是 Valve Corporation 的商标，TapTap 是心动公司的商标，WeGame
 ## 星标趋势
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=YQZXHUB-Studio/Threstore&type=Date&theme=dark">
-  <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=YQZXHUB-Studio/Threstore&type=Date&theme=light">
-  <img src="https://api.star-history.com/svg?repos=YQZXHUB-Studio/Threstore&type=Date" alt="Star History Chart">
+  <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Threstore-Studio/Threstore&type=Date&theme=dark">
+  <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=Threstore-Studio/Threstore&type=Date&theme=light">
+  <img src="https://api.star-history.com/svg?repos=Threstore-Studio/Threstore&type=Date" alt="Star History Chart">
 </picture>
