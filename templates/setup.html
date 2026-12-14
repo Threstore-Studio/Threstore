@@ -15,7 +15,8 @@
     color: var(--text);
   }
   .setup_brand { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; }
-  .setup_brand img { width: 44px; height: 44px; }
+  .setup_brand img { height: 46px; width: auto; display: block; }
+  .setup_brand_sub { color: #8d8d8d; font-size: 12px; letter-spacing: 2px; padding-top: 14px; }
   .setup_brand b { color: #fff; font-size: 20px; letter-spacing: .5px; }
   .setup_brand span { color: #8d8d8d; font-size: 12px; letter-spacing: 2px; }
   .setup_card {
@@ -59,8 +60,8 @@
 </head>
 <body class="setup_page">
   <div class="setup_brand">
-    <img src="{{ url_for('static', filename='images/logo-48.png') }}" alt="Threstore">
-    <div><b>Threstore</b><br><span>GAME STORE PLATFORM</span></div>
+    <img src="{{ url_for('static', filename='images/logo_horizontal.png') }}" alt="Threstore">
+    <span class="setup_brand_sub">GAME STORE PLATFORM</span>
   </div>
   <div class="setup_card">
     <span class="setup_badge">首次启动 · 初始化</span>

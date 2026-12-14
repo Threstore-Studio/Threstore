@@ -83,7 +83,7 @@ h1, h2, h3, h4, h5, h6 { font-weight: 500; color: var(--text-bright); }
   color: var(--text);
   letter-spacing: .5px;
 }
-#global_header .logo .logo_img { width: 34px; height: 34px; border-radius: 10px; display: block; }
+#global_header .logo .logo_img { height: 38px; width: auto; display: block; }
 #global_header .logo { font-size: 16px; letter-spacing: 0; white-space: nowrap; }
 #global_header .logo span { color: #d0d0d0; }
 #global_header .logo b { color: #ffffff; font-weight: 700; }
@@ -1539,7 +1539,7 @@ body.chat_page #footer { display: none; }
 .footer_content { max-width: 1180px; margin: 0 auto; padding: 28px 16px 40px; }
 .footer_top { display: flex; gap: 40px; align-items: flex-start; }
 .footer_logo { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 18px; }
-.footer_logo .footer_logo_img { width: 30px; height: 30px; border-radius: 10px; display: block; }
+.footer_logo .footer_logo_img { height: 32px; width: auto; display: block; }
 .footer_logo .logo_text { color: #d0d0d0; }
 .footer_logo .logo_box { color: var(--accent); }
 .footer_text { flex: 1; color: var(--text-dim); font-size: 12px; }

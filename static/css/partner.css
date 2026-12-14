@@ -78,7 +78,7 @@ h3 { font-size: 14px; font-weight: 600; color: var(--text-bright); }
   color: #ffffff;
   text-decoration: none;
 }
-.partner_logo .brand_icon { width: 28px; height: 28px; border-radius: 8px; display: block; }
+.partner_logo .brand_icon { height: 26px; width: auto; display: block; }
 .partner_logo:hover { color: #fff; }
 .partner_nav { display: flex; gap: 22px; flex: 1; }
 .partner_nav a {

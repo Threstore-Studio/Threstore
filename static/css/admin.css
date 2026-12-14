@@ -64,7 +64,7 @@ h2 { font-size: 15px; font-weight: 500; color: var(--text-bright); margin-bottom
 .admin_brand { display: flex; align-items: center; gap: 10px; }
 .admin_logo { display: inline-flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 700; color: #ffffff; letter-spacing: .5px; text-decoration: none; }
 .admin_logo:hover { color: #fff; }
-.admin_logo .brand_icon { width: 28px; height: 28px; border-radius: 4px; display: block; }
+.admin_logo .brand_icon { height: 26px; width: auto; display: block; }
 .admin_badge {
   background: var(--grad-white-btn);
   color: #111;

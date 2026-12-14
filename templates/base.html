@@ -19,8 +19,7 @@
 <div id="global_header">
   <div class="content">
     <a class="logo" href="{{ url_for('index') }}">
-      <img class="logo_img" src="{{ url_for('static', filename='images/logo-48.png') }}" alt="Threstore">
-      <span>Threstore</span>
+      <img class="logo_img" src="{{ url_for('static', filename='images/logo_horizontal.png') }}" alt="Threstore">
     </a>
     <nav class="supernav">
       <a href="{{ url_for('index') }}" class="{% if request.endpoint in ('index','game_page','search','cart','wishlist','checkout') %}active{% endif %}">商店</a>
@@ -106,7 +105,7 @@
 <footer id="footer">
   <div class="footer_content">
     <div class="footer_top">
-      <div class="footer_logo"><img class="footer_logo_img" src="{{ url_for('static', filename='images/logo-48.png') }}" alt=""><span class="logo_text">Threstore</span></div>
+      <div class="footer_logo"><img class="footer_logo_img" src="{{ url_for('static', filename='images/logo_horizontal.png') }}" alt="Threstore"></div>
       <div class="footer_text">
         <p>© 2026 Threstore。YOUR RESOURCE. YOUR HUB.</p>
       </div>
