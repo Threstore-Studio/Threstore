@@ -521,12 +521,37 @@
       return '<span class="' + cls + '"' + style + '><img src="/avatar/' + (friend ? friend.id : 0) + '.svg" alt=""></span>';
     }
 
+    function composeHtml(attr) {
+      return '<form class="chat_compose" data-chat-send ' + (attr || '') + '>' +
+        '<div class="chat_compose_box">' +
+          '<textarea name="body" rows="1" maxlength="500" placeholder="输入消息…" autocomplete="off" required></textarea>' +
+          '<div class="chat_compose_bar">' +
+            '<span class="chat_compose_hint">Enter 发送 · Shift + Enter 换行</span>' +
+            '<span class="chat_counter">0/500</span>' +
+            '<button type="submit">发送</button>' +
+          '</div>' +
+        '</div></form>';
+    }
+
+    function backBtnHtml() {
+      return '<button type="button" class="chat_back" data-chat-back aria-label="返回会话列表">' +
+        '<svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true">' +
+        '<path d="M10 2.5 4.5 8 10 13.5l1.1-1.1L6.7 8l4.4-4.4z" fill="currentColor"/></svg></button>';
+    }
+
+    function blankHtml() {
+      var tpl = document.getElementById('chat_blank_tpl');
+      if (tpl) return tpl.innerHTML;
+      return '<div class="chat_blank"><strong>选择一位好友或群聊开始聊天</strong>' +
+        '<span>左侧好友列表按「游戏中 / 在线 / 离线」分组。点击顶部 「＋」 可以创建群聊。</span></div>';
+    }
+
     function messagesHtml(messages) {
-      if (!messages || !messages.length) return '<p class="chat_none">还没有消息。打个招呼吧。</p>';
+      if (!messages || !messages.length) return '<p class="chat_none chat_log_empty">还没有消息。打个招呼吧。</p>';
       var html = '';
       for (var i = 0; i < messages.length; i++) {
         var m = messages[i];
-        html += '<article class="' + (m.mine ? 'mine' : '') + '"><div class="chat_bubble"><p>' +
+        html += '<article class="chat_msg' + (m.mine ? ' mine' : '') + '"><div class="chat_bubble"><p>' +
           escapeHtml(m.body) + '</p></div><time>' + escapeHtml(m.at) + '</time></article>';
       }
       return html;
@@ -587,16 +612,16 @@
       friend = friend || {};
       var statusCls = friend.playing ? 'play' : (friend.online ? 'on' : '');
       threadBox.innerHTML =
-        '<header>' + avatarHtml(friend) +
+        '<header>' + backBtnHtml() +
+          '<span class="chat_person_av">' + avatarHtml(friend) +
+          '<span class="chat_dot' + (statusCls ? ' ' + statusCls : '') + '"></span></span>' +
           '<div class="chat_thread_who"><b>' + escapeHtml(friend.nickname || '') + '</b>' +
           '<i class="' + statusCls + '">' + escapeHtml(friend.status_text || '') + '</i></div>' +
-          '<a class="chat_profile_link" href="/profile/' + encodeURIComponent(friend.username || '') + '">查看个人资料</a>' +
+          '<a class="chat_profile_link" href="/profile/' + encodeURIComponent(friend.username || '') + '">查看资料</a>' +
         '</header>' +
         '<div class="chat_log" data-chat-log>' + messagesHtml(messages) + '</div>' +
         '<p class="chat_error" data-chat-send-error></p>' +
-        '<form class="chat_compose" data-chat-send data-uid="' + friend.id + '">' +
-          '<textarea name="body" rows="1" maxlength="500" placeholder="输入消息…" autocomplete="off" required></textarea>' +
-          '<button type="submit">发送</button></form>';
+        composeHtml('data-uid="' + friend.id + '"');
       var logEl = threadBox.querySelector('[data-chat-log]');
       if (logEl) logEl.setAttribute('data-sig', JSON.stringify(messages || []));
       bindCompose(threadBox.querySelector('[data-chat-send]'));
@@ -619,6 +644,13 @@
           if (badge) {
             if (f.unread) { badge.style.display = ''; badge.textContent = f.unread > 99 ? '99+' : f.unread; }
             else { badge.style.display = 'none'; badge.textContent = ''; }
+          }
+          if (row.getAttribute) row.setAttribute('title', f.status_text || '');
+          var timeEl = row.querySelector('.chat_who_top time');
+          if (timeEl && f.last_time) timeEl.textContent = f.last_time;
+          var prevEl = row.querySelector('.chat_preview');
+          if (prevEl && typeof f.last_body !== 'undefined') {
+            prevEl.textContent = (f.last_mine ? '我：' : '') + (f.last_body || '');
           }
         }
       }
@@ -653,16 +685,17 @@
       activeGroup = 0;
       markActive(id);
       renderTabs();
+      app.className = app.className.replace(/\s*thread_open/g, '') + ' thread_open';
       fetchThread(id);
     }
 
     function groupMessagesHtml(messages) {
-      if (!messages || !messages.length) return '<p class="chat_none">还没有消息。说点什么吧。</p>';
+      if (!messages || !messages.length) return '<p class="chat_none chat_log_empty">还没有消息。说点什么吧。</p>';
       var html = '';
       for (var i = 0; i < messages.length; i++) {
         var m = messages[i];
         var sender = m.mine ? '' : '<span class="chat_sender">' + escapeHtml(m.sender || '') + '</span>';
-        html += '<article class="' + (m.mine ? 'mine' : '') + '">' + sender +
+        html += '<article class="chat_msg' + (m.mine ? ' mine' : '') + '">' + sender +
           '<div class="chat_bubble"><p>' + escapeHtml(m.body) + '</p></div><time>' + escapeHtml(m.at) + '</time></article>';
       }
       return html;
@@ -679,7 +712,8 @@
       }
       var isOwner = Number(group.owner_id) === uid;
       var header =
-        '<header><span class="chat_group_icon big">#</span>' +
+        '<header>' + backBtnHtml() +
+        '<span class="chat_group_icon big">#</span>' +
         '<div class="chat_thread_who"><b>' + escapeHtml(group.name || '') + '</b>' +
         '<i>' + members.length + ' 位成员</i></div>' +
         '<form method="post" action="/chat/group/' + group.id + '/leave" class="chat_group_leave">' +
@@ -689,9 +723,7 @@
       threadBox.innerHTML = header +
         '<div class="chat_log" data-chat-log data-group-log>' + groupMessagesHtml(messages) + '</div>' +
         '<p class="chat_error" data-chat-send-error></p>' +
-        '<form class="chat_compose" data-chat-send data-group="' + group.id + '">' +
-        '<textarea name="body" rows="1" maxlength="500" placeholder="输入消息…" autocomplete="off" required></textarea>' +
-        '<button type="submit">发送</button></form>';
+        composeHtml('data-group="' + group.id + '"');
       var logEl = threadBox.querySelector('[data-chat-log]');
       if (logEl) logEl.setAttribute('data-sig', JSON.stringify(messages || []));
       bindCompose(threadBox.querySelector('[data-chat-send]'));
@@ -717,6 +749,7 @@
       activeId = 0;
       markActiveGroup(id);
       renderTabs();
+      app.className = app.className.replace(/\s*thread_open/g, '') + ' thread_open';
       fetchGroup(id);
     }
 
@@ -740,7 +773,8 @@
         activeId = 0;
         activeGroup = 0;
         markActive(0);
-        threadBox.innerHTML = '<div class="chat_blank"><strong>选择一位好友或群聊开始聊天</strong><span>左侧好友列表按「游戏中 / 在线 / 离线」分组。点击顶部 「＋」 可以创建群聊。</span></div>';
+        app.className = app.className.replace(/\s*thread_open/g, '');
+        threadBox.innerHTML = blankHtml();
       }
       renderTabs();
     }
@@ -770,6 +804,8 @@
           }
           area.value = '';
           autoGrow(area);
+          var counter = form.querySelector('.chat_counter');
+          if (counter) counter.textContent = '0/500';
           if (gid) {
             var glog = threadBox.querySelector('[data-chat-log]');
             if (glog) {
@@ -788,12 +824,18 @@
     function bindCompose(form) {
       if (!form) return;
       var area = form.querySelector('textarea') || form.querySelector('input');
+      var counter = form.querySelector('.chat_counter');
       if (area) {
-        area.addEventListener('input', function () { autoGrow(this); });
+        area.addEventListener('input', function () {
+          autoGrow(this);
+          if (counter) counter.textContent = (this.value || '').length + '/500';
+        });
         area.addEventListener('keydown', function (ev) {
           var key = ev.key || ev.keyCode;
           var shift = ev.shiftKey || false;
           var ctrl = ev.ctrlKey || false;
+          // 中文输入法组词时按回车不发送
+          if (ev.isComposing || key === 'Process' || ev.keyCode === 229) return;
           if ((key === 'Enter' || key === 13) && !shift && !ctrl) {
             if (ev.preventDefault) ev.preventDefault();
             else ev.returnValue = false;
@@ -875,16 +917,34 @@
       });
     }
 
-    // 搜索过滤
+    // 搜索过滤：同时隐藏没有匹配项的分组
+    function applyFilter(q, input) {
+      q = (q || '').toLowerCase();
+      var rows = app.querySelectorAll('.chat_person');
+      for (var i = 0; i < rows.length; i++) {
+        var text = rows[i].getAttribute('data-name') || '';
+        rows[i].style.display = (!q || text.indexOf(q) !== -1) ? '' : 'none';
+      }
+      var shown = 0;
+      var groups = app.querySelectorAll('.chat_group');
+      for (var g = 0; g < groups.length; g++) {
+        var visible = 0;
+        var items = groups[g].querySelectorAll('.chat_person');
+        for (var k = 0; k < items.length; k++) {
+          if (items[k].style.display !== 'none') visible++;
+        }
+        groups[g].style.display = visible ? '' : 'none';
+        shown += visible;
+      }
+      var empty = document.getElementById('chat_search_none');
+      if (empty) empty.hidden = !(q && shown === 0);
+      if (input) input.setAttribute('aria-label', '搜索好友或群聊');
+    }
+
     if (filterInput) {
       if (filterInput.addEventListener) {
         filterInput.addEventListener('input', function () {
-          var q = this.value.toLowerCase();
-          var rows = app.querySelectorAll('.chat_person');
-          for (var i = 0; i < rows.length; i++) {
-            var text = rows[i].getAttribute('data-name') || '';
-            rows[i].style.display = (!q || text.indexOf(q) !== -1) ? '' : 'none';
-          }
+          applyFilter(this.value, this);
         });
       }
     }
@@ -907,17 +967,38 @@
       renderTabs();
       markActive(activeId);
     }
+    if (activeGroup || activeId) {
+      if (app.className.indexOf('thread_open') === -1) app.className += ' thread_open';
+    }
+
+    // 会话区点击：返回好友列表（小屏）/ 最近消息快捷入口
+    threadBox.addEventListener('click', function (ev) {
+      var node = ev.target || ev.srcElement;
+      while (node && node !== threadBox) {
+        if (node.getAttribute && node.getAttribute('data-chat-back') !== null) {
+          app.className = app.className.replace(/\s*thread_open/g, '');
+          return;
+        }
+        var cls = (node.className || '') + '';
+        if (node.getAttribute && node.getAttribute('data-friend') && cls.indexOf('chat_recent_item') !== -1) {
+          var nb = node.querySelector ? node.querySelector('b') : null;
+          openFriend(node.getAttribute('data-friend'), nb ? nb.textContent : '');
+          return;
+        }
+        node = node.parentNode;
+      }
+    });
 
     // 创建群聊弹窗
     var groupBtn = document.getElementById('chat_group_create_btn');
     var groupModal = document.getElementById('chat_group_modal');
     if (groupBtn && groupModal) {
-      groupBtn.addEventListener('click', function () { groupModal.style.display = 'block'; });
+      groupBtn.addEventListener('click', function () { groupModal.hidden = false; });
       var cancelBtn = document.getElementById('chat_group_cancel');
-      if (cancelBtn) cancelBtn.addEventListener('click', function () { groupModal.style.display = 'none'; });
+      if (cancelBtn) cancelBtn.addEventListener('click', function () { groupModal.hidden = true; });
       groupModal.addEventListener('click', function (ev) {
         var target = ev.target || ev.srcElement;
-        if (target === groupModal) groupModal.style.display = 'none';
+        if (target === groupModal) groupModal.hidden = true;
       });
       var groupForm = document.getElementById('chat_group_form');
       if (groupForm) {

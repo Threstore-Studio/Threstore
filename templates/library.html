@@ -6,96 +6,248 @@
 <div class="lib_shell">
   <aside class="lib_shelf">
     <form class="lib_search" method="get" action="{{ url_for('library') }}">
+      <svg class="lib_search_icon" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 2a4.5 4.5 0 1 0 2.8 8l3.1 3.1 1.1-1.1-3.1-3.1A4.5 4.5 0 0 0 6.5 2zm0 1.6a2.9 2.9 0 1 1 0 5.8 2.9 2.9 0 0 1 0-5.8z" fill="currentColor"/></svg>
       <input type="search" name="q" value="{{ q }}" placeholder="搜索库" id="lib_filter" autocomplete="off">
       <input type="hidden" name="sort" value="{{ sort }}">
+      {% if flt != 'all' %}<input type="hidden" name="filter" value="{{ flt }}">{% endif %}
     </form>
-    <div class="lib_sort">
-      <a href="{{ url_for('library', sort='recent', q=q) }}" class="{% if sort=='recent' %}on{% endif %}">最近</a>
-      <a href="{{ url_for('library', sort='name', q=q) }}" class="{% if sort=='name' %}on{% endif %}">名称</a>
-      <a href="{{ url_for('library', sort='hours', q=q) }}" class="{% if sort=='hours' %}on{% endif %}">时长</a>
+    <div class="lib_filters" role="tablist" aria-label="筛选库">
+      <a class="lib_filter {% if flt == 'all' %}on{% endif %}" href="{{ url_for('library', sort=sort, q=q, filter='all') }}">全部 <span>{{ counts.all }}</span></a>
+      <a class="lib_filter {% if flt == 'installed' %}on{% endif %}" href="{{ url_for('library', sort=sort, q=q, filter='installed') }}">已安装 <span>{{ counts.installed }}</span></a>
+      <a class="lib_filter {% if flt == 'uninstalled' %}on{% endif %}" href="{{ url_for('library', sort=sort, q=q, filter='uninstalled') }}">未安装 <span>{{ counts.uninstalled }}</span></a>
+      <a class="lib_filter {% if flt == 'saves' %}on{% endif %}" href="{{ url_for('library', sort=sort, q=q, filter='saves') }}">有存档 <span>{{ counts.saves }}</span></a>
     </div>
-    <a class="lib_home {% if not selected %}on{% endif %}" href="{{ url_for('library', sort=sort, q=q) }}">主页</a>
+    <div class="lib_sort_row">
+      <span class="lib_sort_label">排序</span>
+      <div class="lib_sort">
+        <a href="{{ url_for('library', sort='recent', q=q, filter=flt) }}" class="{% if sort=='recent' %}on{% endif %}">最近</a>
+        <a href="{{ url_for('library', sort='name', q=q, filter=flt) }}" class="{% if sort=='name' %}on{% endif %}">名称</a>
+        <a href="{{ url_for('library', sort='hours', q=q, filter=flt) }}" class="{% if sort=='hours' %}on{% endif %}">时长</a>
+      </div>
+    </div>
+    <a class="lib_home {% if not selected %}on{% endif %}" href="{{ url_for('library', sort=sort, q=q, filter=flt) }}">
+      <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 1 7.5h2V14h4V9.8h2V14h4V7.5h2z" fill="currentColor"/></svg>
+      库主页
+    </a>
     <div class="lib_list" id="lib_list">
       {% for item in games %}
-      <a class="lib_row {% if selected and selected.id == item.id %}on{% endif %}" href="{{ url_for('library', game=item.id, sort=sort, q=q) }}" data-name="{{ item.name|lower }}">
+      <a class="lib_row {% if selected and selected.id == item.id %}on{% endif %}" href="{{ url_for('library', game=item.id, sort=sort, q=q, filter=flt) }}" data-name="{{ item.name|lower }}" data-installed="{{ 1 if item.installed else 0 }}" data-saves="{{ item.save_count }}">
         <img src="{{ url_for('game_art', gid=item.id, kind='header') }}" alt="">
         <span>
           <strong>{{ item.name }}</strong>
           <em>{% if item.installed %}已安装{% else %}未安装{% endif %} · {{ '%.1f'|format((item.playtime_min or 0) / 60.0) }} 小时</em>
         </span>
+        {% if item.installed %}<i class="lib_row_flag" title="已安装"></i>{% endif %}
       </a>
       {% else %}
-      <p class="lib_empty">库是空的。到商店获取作品后会出现在这里。</p>
+      <p class="lib_empty">{% if q %}没有找到匹配的作品。{% elif flt != 'all' %}当前筛选下没有作品。{% else %}库是空的。到商店获取作品后会出现在这里。{% endif %}</p>
       {% endfor %}
+      <p class="lib_empty" id="lib_no_result" hidden>没有找到匹配的作品。</p>
     </div>
   </aside>
   <section class="lib_main">
     {# ---------------- 库概览统计 ---------------- #}
     <div class="lib_overview">
-      <div class="lib_ov_item"><span class="lib_ov_num">{{ lib_stats.total }}</span><span class="lib_ov_label">全部作品</span></div>
-      <div class="lib_ov_item"><span class="lib_ov_num">{{ lib_stats.installed }}</span><span class="lib_ov_label">已安装</span></div>
-      <div class="lib_ov_item"><span class="lib_ov_num">{{ lib_stats.hours }}</span><span class="lib_ov_label">总时长 (小时)</span></div>
-      <div class="lib_ov_item"><span class="lib_ov_num">{{ lib_stats.saves }}</span><span class="lib_ov_label">云存档</span></div>
+      <a class="lib_ov_item {% if flt == 'all' %}on{% endif %}" href="{{ url_for('library', sort=sort, q=q, filter='all') }}">
+        <span class="lib_ov_num">{{ lib_stats.total }}</span><span class="lib_ov_label">全部作品</span>
+      </a>
+      <a class="lib_ov_item {% if flt == 'installed' %}on{% endif %}" href="{{ url_for('library', sort=sort, q=q, filter='installed') }}">
+        <span class="lib_ov_num">{{ lib_stats.installed }}</span><span class="lib_ov_label">已安装</span>
+      </a>
+      <a class="lib_ov_item" href="{{ url_for('library', sort='hours', q=q, filter=flt) }}">
+        <span class="lib_ov_num">{{ lib_stats.hours }}</span><span class="lib_ov_label">总时长 (小时)</span>
+      </a>
+      <a class="lib_ov_item {% if flt == 'saves' %}on{% endif %}" href="{{ url_for('library', sort=sort, q=q, filter='saves') }}">
+        <span class="lib_ov_num">{{ lib_stats.saves }}</span><span class="lib_ov_label">云存档</span>
+      </a>
     </div>
 
     {% if selected %}
-    <div class="lib_hero" style="background-image:url('{{ url_for('game_art', gid=selected.id, kind='header') }}')">
-      <div class="lib_hero_shade">
-        <span class="hub_eyebrow">LIBRARY · 我的作品</span>
-        <h1>{{ selected.name }}</h1>
-        <p>{{ selected.short_desc }}</p>
-        <div class="lib_meta">
-          <span>{{ '%.1f'|format((selected.playtime_min or 0) / 60.0) }} 小时</span>
-          <span>{% if selected.last_played %}最近玩过 {{ selected.last_played[:16] }}{% else %}还没玩过{% endif %}</span>
-          <span>{{ selected.kind_label }}</span>
-          {% if selected.ach_total %}<span>成就 {{ selected.ach_done }}/{{ selected.ach_total }}</span>{% endif %}
+    {% set pct = ((selected.ach_done * 100 / selected.ach_total) if selected.ach_total else 0) %}
+    <div class="lib_detail">
+      <div class="lib_hero" style="background-image:url('{{ url_for('game_art', gid=selected.id, kind='header') }}')">
+        <div class="lib_hero_shade">
+          <span class="hub_eyebrow">LIBRARY · 我的作品</span>
+          <h1>{{ selected.name }}</h1>
+          <p>{{ selected.short_desc }}</p>
+          <div class="lib_meta">
+            <span>{{ '%.1f'|format((selected.playtime_min or 0) / 60.0) }} 小时</span>
+            <span>{% if selected.last_played %}最近玩过 {{ selected.last_played[:16] }}{% else %}还没玩过{% endif %}</span>
+            <span>{{ selected.kind_label }}</span>
+            {% if selected.ach_total %}<span>成就 {{ selected.ach_done }}/{{ selected.ach_total }}</span>{% endif %}
+          </div>
+          <div class="lib_actions">
+            {% if selected.installed %}
+            <form method="post" action="{{ url_for('library_action', gid=selected.id, action='play') }}">
+              <input type="hidden" name="csrf" value="{{ csrf_token }}">
+              <input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="filter" value="{{ flt }}">
+              <button type="submit" class="btn_white lib_play">▶ 开始游戏</button>
+            </form>
+            <form method="post" action="{{ url_for('library_action', gid=selected.id, action='uninstall') }}">
+              <input type="hidden" name="csrf" value="{{ csrf_token }}">
+              <input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="filter" value="{{ flt }}">
+              <button type="submit" class="btn_ghost">卸载</button>
+            </form>
+            {% else %}
+            <form method="post" action="{{ url_for('library_action', gid=selected.id, action='install') }}">
+              <input type="hidden" name="csrf" value="{{ csrf_token }}">
+              <input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="filter" value="{{ flt }}">
+              <button type="submit" class="btn_white lib_play">安装</button>
+            </form>
+            {% endif %}
+            {% if selected.build_id %}<a class="btn_ghost" href="{{ url_for('library_download', gid=selected.id) }}">下载构建</a>{% endif %}
+            <a class="btn_ghost" href="{{ url_for('game_page', gid=selected.id) }}">商店页面</a>
+          </div>
+          <div class="lib_quicklinks">
+            {% if selected.ach_total %}
+            <a href="{{ url_for('game_page', gid=selected.id) }}#achievements">🏆 成就 {{ selected.ach_done }}/{{ selected.ach_total }}</a>
+            {% endif %}
+            <a href="{{ url_for('game_page', gid=selected.id) }}#reviews">✎ 用户评测</a>
+          </div>
         </div>
-        <div class="lib_actions">
-          {% if selected.installed %}
-          <form method="post" action="{{ url_for('library_action', gid=selected.id, action='play') }}">
-            <input type="hidden" name="csrf" value="{{ csrf_token }}">
-            <button type="submit" class="btn_white lib_play">▶ 开始游戏</button>
-          </form>
-          <form method="post" action="{{ url_for('library_action', gid=selected.id, action='uninstall') }}">
-            <input type="hidden" name="csrf" value="{{ csrf_token }}">
-            <button type="submit" class="btn_ghost">卸载</button>
-          </form>
-          {% else %}
-          <form method="post" action="{{ url_for('library_action', gid=selected.id, action='install') }}">
-            <input type="hidden" name="csrf" value="{{ csrf_token }}">
-            <button type="submit" class="btn_white lib_play">安装</button>
-          </form>
-          {% endif %}
-          {% if selected.build_id %}<a class="btn_ghost" href="{{ url_for('library_download', gid=selected.id) }}">下载构建</a>{% endif %}
-          <a class="btn_ghost" href="{{ url_for('game_page', gid=selected.id) }}">商店页面</a>
+      </div>
+
+      <div class="lib_detail_grid">
+        <div class="lib_col_main">
+          <section class="lib_panel">
+            <div class="lib_panel_head">
+              <h3>成就</h3>
+              <span>{% if selected.ach_total %}{{ selected.ach_done }} / {{ selected.ach_total }} · {{ pct|round|int }}%{% else %}0{% endif %}</span>
+            </div>
+            {% if selected_achievements %}
+            <div class="lib_progress"><span style="width:{{ pct|round|int }}%"></span></div>
+            <ul class="lib_ach_list">
+              {% for a in selected_achievements %}
+              <li class="lib_ach {% if a.unlocked %}on{% endif %}">
+                <span class="lib_ach_icon" aria-hidden="true">{% if a.unlocked %}✓{% else %}·{% endif %}</span>
+                <div class="lib_ach_who">
+                  <b>{{ a.name }}</b>
+                  {% if a.description %}<em>{{ a.description }}</em>{% endif %}
+                </div>
+                {% if a.unlocked %}<time>{{ (a.unlocked_at or '')[:10] }}</time>{% endif %}
+              </li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <p class="lib_panel_empty">该作品还没有成就。</p>
+            {% endif %}
+          </section>
+
+          <section class="lib_panel">
+            <div class="lib_panel_head">
+              <h3>云存档</h3>
+              <span>{{ selected_saves|length }} 个存档</span>
+            </div>
+            {% if selected_saves %}
+            <ul class="lib_save_list">
+              {% for s in selected_saves %}
+              <li>
+                <span class="lib_save_icon" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 1h7l3 3v11H3zM9.5 1v3.5H13M5 8.5h6M5 11h6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
+                </span>
+                <div class="lib_save_who">
+                  <b>{{ s.name }}</b>
+                  <em>{% if s.size >= 1048576 %}{{ '%.1f'|format(s.size / 1048576) }} MB{% elif s.size >= 1024 %}{{ '%.1f'|format(s.size / 1024) }} KB{% else %}{{ s.size }} B{% endif %} · {{ (s.updated_at or '')[:16] }}</em>
+                </div>
+                <a class="lib_save_dl" href="{{ url_for('library_save_download', gid=selected.id, name=s.name) }}">下载</a>
+              </li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <p class="lib_panel_empty">还没有云存档。在客户端开启云同步后，存档会显示在这里。</p>
+            {% endif %}
+          </section>
         </div>
-        {# 成就 + 云存档入口 #}
-        <div class="lib_quicklinks">
-          {% if selected.ach_total %}
-          <a href="{{ url_for('game_page', gid=selected.id) }}#achievements">🏆 成就 {{ selected.ach_done }}/{{ selected.ach_total }}</a>
-          {% endif %}
-          <a href="{{ url_for('game_page', gid=selected.id) }}#reviews">✎ 用户评测</a>
-        </div>
+
+        <aside class="lib_col_side">
+          <section class="lib_panel">
+            <div class="lib_panel_head"><h3>作品信息</h3></div>
+            <dl class="lib_info">
+              <div><dt>类型</dt><dd>{{ selected.kind_label }}</dd></div>
+              <div><dt>开发商</dt><dd>{{ selected.developer }}</dd></div>
+              <div><dt>发行日期</dt><dd>{{ selected.release_text }}</dd></div>
+              <div><dt>入库时间</dt><dd>{{ (selected.purchased_at or '')[:16] }}</dd></div>
+              <div><dt>累计时长</dt><dd>{{ '%.1f'|format((selected.playtime_min or 0) / 60.0) }} 小时</dd></div>
+              <div><dt>最近游玩</dt><dd>{% if selected.last_played %}{{ selected.last_played[:16] }}{% else %}还没玩过{% endif %}</dd></div>
+              <div><dt>云存档</dt><dd>{{ selected.save_count }} 个</dd></div>
+              <div><dt>成就</dt><dd>{{ selected.ach_done }} / {{ selected.ach_total }}</dd></div>
+            </dl>
+          </section>
+          <section class="lib_panel">
+            <div class="lib_panel_head"><h3>快捷入口</h3></div>
+            <div class="lib_side_links">
+              <a href="{{ url_for('game_page', gid=selected.id) }}">商店页面</a>
+              <a href="{{ url_for('game_page', gid=selected.id) }}#reviews">用户评测</a>
+              <a href="{{ url_for('game_page', gid=selected.id) }}#achievements">成就详情</a>
+              {% if selected.build_id %}<a href="{{ url_for('library_download', gid=selected.id) }}">下载构建</a>{% endif %}
+            </div>
+          </section>
+        </aside>
       </div>
     </div>
     {% elif games %}
     <div class="lib_home_view">
-      <div class="hub_page_head inline"><span class="hub_eyebrow">RECENT · 最近游玩</span><h2>最近</h2></div>
-      <div class="lib_recent">
-        {% for item in (recent or games[:8]) %}
-        <a class="lib_card" href="{{ url_for('library', game=item.id, sort=sort, q=q) }}">
-          <img src="{{ url_for('game_art', gid=item.id, kind='header') }}" alt="">
-          <span>{{ item.name }}</span>
-          {% if item.ach_total %}<em>🏆 {{ item.ach_done }}/{{ item.ach_total }}</em>{% endif %}
-        </a>
-        {% endfor %}
+      {% if recent %}
+      <div class="lib_section">
+        <div class="hub_page_head inline"><span class="hub_eyebrow">RECENT · 最近游玩</span><h2>继续游玩</h2></div>
+        <div class="lib_recent">
+          {% for item in recent %}
+          <a class="lib_card" href="{{ url_for('library', game=item.id, sort=sort, q=q, filter=flt) }}">
+            <span class="lib_card_img"><img src="{{ url_for('game_art', gid=item.id, kind='header') }}" alt="" loading="lazy"></span>
+            <span class="lib_card_body">
+              <strong>{{ item.name }}</strong>
+              <em>{{ '%.1f'|format((item.playtime_min or 0) / 60.0) }} 小时{% if item.ach_total %} · 🏆 {{ item.ach_done }}/{{ item.ach_total }}{% endif %}</em>
+            </span>
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="lib_section">
+        <div class="hub_page_head inline"><span class="hub_eyebrow">ALL · 全部作品</span><h2>全部作品 <small>{{ games|length }}</small></h2></div>
+        <div class="lib_all_grid">
+          {% for item in games %}
+          <div class="lib_tile" data-name="{{ item.name|lower }}">
+            <a class="lib_tile_link" href="{{ url_for('library', game=item.id, sort=sort, q=q, filter=flt) }}">
+              <span class="lib_tile_img">
+                <img src="{{ url_for('game_art', gid=item.id, kind='header') }}" alt="" loading="lazy">
+                {% if item.installed %}<span class="lib_tile_badge">已安装</span>{% endif %}
+              </span>
+              <span class="lib_tile_name">{{ item.name }}</span>
+              <span class="lib_tile_meta">{{ '%.1f'|format((item.playtime_min or 0) / 60.0) }} 小时{% if item.ach_total %} · 成就 {{ item.ach_done }}/{{ item.ach_total }}{% elif item.save_count %} · 云存档 {{ item.save_count }}{% endif %}</span>
+            </a>
+            <form method="post" action="{{ url_for('library_action', gid=item.id, action='play' if item.installed else 'install') }}" class="lib_tile_action">
+              <input type="hidden" name="csrf" value="{{ csrf_token }}">
+              <input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="q" value="{{ q }}"><input type="hidden" name="filter" value="{{ flt }}">
+              <input type="hidden" name="stay" value="1">
+              <button type="submit">{{ '▶ 开始' if item.installed else '安装' }}</button>
+            </form>
+          </div>
+          {% endfor %}
+        </div>
+        <p class="lib_empty" id="lib_no_result_home" hidden>没有找到匹配的作品。</p>
+      </div>
+    </div>
+    {% elif lib_stats.total == 0 %}
+    <div class="lib_home_view lib_empty_state">
+      <span class="lib_empty_icon" aria-hidden="true">
+        <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h6v14H4zM14 5h6v14h-6zM4 9h6M14 9h6"/></svg>
+      </span>
+      <h2>库是空的</h2>
+      <p>获取游戏或软件之后，会按最近游玩排在左侧，并在这里展示成就与云存档。</p>
+      <div class="lib_actions">
+        <a class="btn_white" href="{{ url_for('index') }}">前往商店</a>
+        <a class="btn_ghost" href="{{ url_for('wishlist') }}">查看愿望单</a>
       </div>
     </div>
     {% else %}
-    <div class="lib_home_view">
-      <h2>库是空的</h2>
-      <p>获取游戏或软件之后，会按最近游玩排在左侧。</p>
-      <a class="btn_white" href="{{ url_for('index') }}">前往商店</a>
+    <div class="lib_home_view lib_empty_state">
+      <h2>没有符合条件的作品</h2>
+      <p>换一个筛选条件，或清空搜索关键词再试。</p>
+      <div class="lib_actions">
+        <a class="btn_white" href="{{ url_for('library', sort=sort) }}">查看全部作品</a>
+      </div>
     </div>
     {% endif %}
   </section>
@@ -106,13 +258,37 @@
 (function () {
   var input = document.getElementById('lib_filter');
   if (!input) return;
-  input.addEventListener('input', function () {
+  function apply() {
     var q = input.value.toLowerCase();
     var rows = document.querySelectorAll('.lib_row');
+    var shownRows = 0;
     for (var i = 0; i < rows.length; i++) {
-      rows[i].style.display = !q || rows[i].getAttribute('data-name').indexOf(q) !== -1 ? '' : 'none';
+      var hit = !q || (rows[i].getAttribute('data-name') || '').indexOf(q) !== -1;
+      rows[i].style.display = hit ? '' : 'none';
+      if (hit) shownRows++;
     }
-  });
+    var tiles = document.querySelectorAll('.lib_tile');
+    var shownTiles = 0;
+    for (var j = 0; j < tiles.length; j++) {
+      var ok = !q || (tiles[j].getAttribute('data-name') || '').indexOf(q) !== -1;
+      tiles[j].style.display = ok ? '' : 'none';
+      if (ok) shownTiles++;
+    }
+    var sections = document.querySelectorAll('.lib_section');
+    for (var s = 0; s < sections.length; s++) {
+      var any = false;
+      var items = sections[s].querySelectorAll('.lib_tile, .lib_card');
+      for (var k = 0; k < items.length; k++) {
+        if (items[k].style.display !== 'none') any = true;
+      }
+      sections[s].style.display = (q && !any) ? 'none' : '';
+    }
+    var noRow = document.getElementById('lib_no_result');
+    if (noRow) noRow.hidden = !(q && rows.length && shownRows === 0);
+    var noTile = document.getElementById('lib_no_result_home');
+    if (noTile) noTile.hidden = !(q && tiles.length && shownTiles === 0);
+  }
+  input.addEventListener('input', apply);
 })();
 </script>
 {% endblock %}

@@ -2462,20 +2462,49 @@ def library():
             "WHERE a.game_id=? AND ua.user_id=?", (gm["id"], g.user["id"])).fetchone()[0]
         gm["ach_total"] = ach_total
         gm["ach_done"] = ach_done
-    q = (request.args.get("q") or "").strip()
-    if q:
-        games = [x for x in games if q.lower() in x["name"].lower()]
-    sel_id = request.args.get("game", type=int)
-    selected = next((x for x in games if x["id"] == sel_id), None)
-    recent = sorted([x for x in games if x["last_played"]], key=lambda x: x["last_played"], reverse=True)[:8]
+    # 侧栏筛选：全部 / 已安装 / 未安装 / 有云存档（统计基于整个库）
     lib_stats = {
         "total": len(games),
         "installed": sum(1 for x in games if x["installed"]),
         "hours": round(sum((x["playtime_min"] or 0) for x in games) / 60.0, 1),
         "saves": sum(x["save_count"] for x in games),
     }
+    flt = request.args.get("filter", "all")
+    if flt not in ("all", "installed", "uninstalled", "saves"):
+        flt = "all"
+    counts = {
+        "all": len(games),
+        "installed": lib_stats["installed"],
+        "uninstalled": len(games) - lib_stats["installed"],
+        "saves": sum(1 for x in games if x["save_count"]),
+    }
+    q = (request.args.get("q") or "").strip()
+    if q:
+        games = [x for x in games if q.lower() in x["name"].lower()]
+    if flt == "installed":
+        games = [x for x in games if x["installed"]]
+    elif flt == "uninstalled":
+        games = [x for x in games if not x["installed"]]
+    elif flt == "saves":
+        games = [x for x in games if x["save_count"]]
+    sel_id = request.args.get("game", type=int)
+    selected = next((x for x in games if x["id"] == sel_id), None)
+    selected_achievements = []
+    selected_saves = []
+    if selected:
+        selected_achievements = [dict(r) for r in db.execute(
+            "SELECT a.*, CASE WHEN ua.user_id IS NOT NULL THEN 1 ELSE 0 END AS unlocked, ua.unlocked_at "
+            "FROM achievements a LEFT JOIN user_achievements ua "
+            "ON ua.achievement_id=a.id AND ua.user_id=? "
+            "WHERE a.game_id=? AND a.status='approved' ORDER BY unlocked DESC, a.id",
+            (g.user["id"], selected["id"])).fetchall()]
+        selected_saves = [dict(r) for r in db.execute(
+            "SELECT id, name, size, updated_at FROM cloud_saves WHERE game_id=? AND user_id=? "
+            "ORDER BY updated_at DESC, name", (selected["id"], g.user["id"])).fetchall()]
+    recent = sorted([x for x in games if x["last_played"]], key=lambda x: x["last_played"], reverse=True)[:4]
     return render_template("library.html", games=games, selected=selected, recent=recent, q=q, sort=sort,
-                           lib_stats=lib_stats)
+                           flt=flt, counts=counts, lib_stats=lib_stats,
+                           selected_achievements=selected_achievements, selected_saves=selected_saves)
 
 
 @app.route("/library/<int:gid>/<action>", methods=["POST"])
@@ -2502,7 +2531,35 @@ def library_action(gid, action):
     else:
         abort(404)
     db.commit()
-    return redirect(url_for("library", game=gid))
+    # 保留筛选 / 排序 / 搜索；卡片上的快捷操作（stay=1）留在当前列表
+    args = {}
+    for key in ("sort", "q", "filter"):
+        val = (request.form.get(key) or "").strip()
+        if val:
+            args[key] = val[:80]
+    if request.form.get("stay") == "1":
+        return redirect(url_for("library", **args))
+    args["game"] = gid
+    return redirect(url_for("library", **args))
+
+
+@app.route("/library/<int:gid>/save/<path:name>")
+@login_required
+def library_save_download(gid, name):
+    """在网页端下载自己某个游戏的云存档。"""
+    if get_db().execute("SELECT 1 FROM library WHERE user_id=? AND game_id=?",
+                        (g.user["id"], gid)).fetchone() is None:
+        abort(404)
+    safe = _safe_save_name(name)
+    if safe is None:
+        abort(404)
+    row = get_db().execute(
+        "SELECT name, body FROM cloud_saves WHERE game_id=? AND user_id=? AND name=?",
+        (gid, g.user["id"], safe)).fetchone()
+    if row is None:
+        abort(404)
+    return send_file(io.BytesIO(row["body"]), mimetype="application/octet-stream",
+                     as_attachment=True, download_name=row["name"])
 
 
 def _touch_presence():
@@ -2592,23 +2649,21 @@ def chat_snapshot():
     if not g.user:
         return {"friends": [], "unread": 0, "groups": []}
     uid = g.user["id"]
-    rows = get_db().execute(
-        "SELECT u.*, "
-        "(SELECT body FROM messages m WHERE ((m.sender_id=u.id AND m.recipient_id=?) OR (m.sender_id=? AND m.recipient_id=u.id)) "
-        "ORDER BY m.id DESC LIMIT 1) AS last_body, "
-        "(SELECT COUNT(*) FROM messages m WHERE m.sender_id=u.id AND m.recipient_id=? AND m.read_at IS NULL) AS unread "
-        "FROM friends f JOIN users u ON u.id=f.friend_id WHERE f.user_id=? ORDER BY unread DESC, u.nickname",
-        (uid, uid, uid, uid)).fetchall()
+    rows = _friend_rows(get_db(), uid)
     friends = []
     unread = 0
     for row in rows:
         status = _presence_status(row)
+        raw_at = row["last_at"] or ""
         item = {
             "id": row["id"], "username": row["username"], "nickname": row["nickname"],
             "online": status["online"], "playing": status["playing"],
             "status_text": status["status_text"],
             "unread": row["unread"] or 0,
             "last_body": row["last_body"] or "",
+            "last_at": raw_at,
+            "last_time": raw_at[11:16],
+            "last_mine": bool(row["last_sender"] and row["last_sender"] == uid),
             "frame": frame_of(row),
         }
         item.update(_frame_payload(row))
@@ -2625,15 +2680,18 @@ def _chat_groups():
     rows = get_db().execute(
         "SELECT cg.*, "
         "(SELECT COUNT(*) FROM group_members gm WHERE gm.group_id=cg.id) AS member_count, "
-        "(SELECT gm2.body FROM group_messages gm2 WHERE gm2.group_id=cg.id ORDER BY gm2.id DESC LIMIT 1) AS last_body "
+        "(SELECT gm2.body FROM group_messages gm2 WHERE gm2.group_id=cg.id ORDER BY gm2.id DESC LIMIT 1) AS last_body, "
+        "(SELECT gm2.created_at FROM group_messages gm2 WHERE gm2.group_id=cg.id ORDER BY gm2.id DESC LIMIT 1) AS last_at "
         "FROM chat_groups cg JOIN group_members m ON m.group_id=cg.id "
-        "WHERE m.user_id=? ORDER BY cg.id DESC", (uid,)).fetchall()
+        "WHERE m.user_id=? ORDER BY COALESCE(last_at, '') DESC, cg.id DESC", (uid,)).fetchall()
     groups = []
     for r in rows:
+        raw_at = r["last_at"] or ""
         groups.append({
             "id": r["id"], "name": r["name"], "owner_id": r["owner_id"],
             "member_count": r["member_count"] or 0,
             "last_body": r["last_body"] or "",
+            "last_time": raw_at[11:16],
         })
     return groups
 
@@ -5793,7 +5851,7 @@ def _friend_rows(db, uid):
     """内部辅助函数：friend rows。
     """
     return db.execute(
-        "SELECT u.id, u.username, u.nickname, u.last_seen, "
+        "SELECT u.id, u.username, u.nickname, u.last_seen, u.is_admin, u.frame, "
         "p.last_seen AS client_seen, p.appid AS now_appid, p.game_name AS now_game, "
         "lm.id AS last_id, lm.body AS last_body, lm.sender_id AS last_sender, lm.created_at AS last_at, "
         "(SELECT COUNT(*) FROM messages m WHERE m.sender_id=u.id AND m.recipient_id=? AND m.read_at IS NULL) AS unread "
