@@ -1092,6 +1092,169 @@
     }
   }
 
+
+  // ---- 联动中心：通知铃铛 + 收件箱 + 下载进度（ES5） ----
+  function initInbox() {
+    var bell = document.getElementById('inbox_bell');
+    var panel = document.getElementById('inbox_panel');
+    var list = document.getElementById('inbox_list');
+    var badge = document.getElementById('inbox_badge');
+    var readall = document.getElementById('inbox_readall');
+    if (!bell || !panel) return;
+    var tab = 'events';
+    var data = { items: [], counts: {}, unread: 0 };
+    var downloadItems = [];
+    var kindLabels = {
+      message: '私信', friend: '好友', achievement: '成就', download: '下载', cloud: '云存档', system: '系统'
+    };
+    var kindIcons = {
+      message: '\u2709', friend: '+', achievement: '\u2605', download: '\u2193', cloud: '\u2601', system: '!'
+    };
+
+    function xhr(method, url, body, cb) {
+      var x = window.XMLHttpRequest ? new XMLHttpRequest() : new ActiveXObject('Microsoft.XMLHTTP');
+      if (!x) return;
+      x.open(method, url, true);
+      var tokenEl = document.querySelector('meta[name="csrf-token"]');
+      if (method === 'POST') {
+        x.setRequestHeader('Content-Type', 'application/json');
+        if (tokenEl) x.setRequestHeader('X-CSRF-Token', tokenEl.getAttribute('content'));
+      }
+      x.onreadystatechange = function () {
+        if (x.readyState === 4 && cb) {
+          try { cb(JSON.parse(x.responseText)); } catch (e) { cb(null); }
+        }
+      };
+      try { x.send(body ? JSON.stringify(body) : null); } catch (e) {}
+    }
+
+    function esc(v) {
+      return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+      });
+    }
+
+    function fmtSize(n) {
+      n = Number(n) || 0;
+      if (n < 1024) return n + ' B';
+      if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+      if (n < 1073741824) return (n / 1048576).toFixed(1) + ' MB';
+      return (n / 1073741824).toFixed(2) + ' GB';
+    }
+
+    function fmtSpeed(n) {
+      n = Number(n) || 0;
+      if (!n) return '';
+      return fmtSize(n) + '/s';
+    }
+
+    function updateBadge() {
+      if (!badge) return;
+      var n = data.unread || 0;
+      if (n <= 0) badge.classList.add('hidden');
+      else {
+        badge.classList.remove('hidden');
+        badge.textContent = n > 99 ? '99+' : String(n);
+      }
+      var m = (data.counts && data.counts.message) || 0;
+      var tabMsg = document.getElementById('inbox_tab_msg_n');
+      if (tabMsg) tabMsg.textContent = m ? m : '';
+    }
+
+    function renderEvents() {
+      var items = data.items || [];
+      if (!items.length) {
+        list.innerHTML = '<div class="inbox_empty"><strong>暂无消息</strong><p>好友私信、申请与成就动态会出现在这里。</p></div>';
+        return;
+      }
+      var html = '';
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        var label = kindLabels[it.kind] || '通知';
+        var ico = kindIcons[it.kind] || '!';
+        var href = it.url || '/';
+        html += '<a class="inbox_item' + (it.read ? '' : ' unread') + '" href="' + esc(href) + '">' +
+          '<span class="inbox_item_ico">' + esc(ico) + '</span>' +
+          '<span class="inbox_item_who"><b>' + esc(it.title) + '</b>' +
+          '<em>' + esc(it.body) + '</em><time>' + esc((it.at || '').slice(5, 16)) + '</time></span>' +
+          '<span class="inbox_item_tag">' + esc(label) + '</span></a>';
+      }
+      list.innerHTML = html;
+    }
+
+    function renderDownloads() {
+      var items = downloadItems || [];
+      if (!items.length) {
+        list.innerHTML = '<div class="inbox_empty"><strong>暂无下载任务</strong><p>在客户端安装游戏后，进度会实时显示在这里。</p></div>';
+        return;
+      }
+      var html = '';
+      for (var i = 0; i < items.length; i++) {
+        var d = items[i];
+        var done = d.status === 'done';
+        var failed = d.status === 'failed';
+        var pc = Math.max(0, Math.min(100, Number(d.percent) || 0));
+        var phase = { queued: '排队中', downloading: '下载中', extracting: '解压中', installing: '安装中', done: '已完成', failed: '失败' }[d.phase] || d.phase || '处理中';
+        html += '<div class="inbox_dl">' +
+          '<div class="inbox_dl_head"><b>' + esc(d.name) + '</b><span>' + (done ? '100%' : failed ? '失败' : pc + '%') + ' \u00b7 ' + esc(phase) + '</span></div>' +
+          '<div class="inbox_dl_bar"><i style="width:' + (failed ? 100 : pc) + '%' + (failed ? ';background:#7a7a7a' : '') + '"></i></div>' +
+          '<div class="inbox_dl_meta' + (done ? ' done' : '') + '"><span>' + fmtSize(d.received) + ' / ' + fmtSize(d.total) + '</span><span>' +
+          (done ? '安装完成' : failed ? '下载失败' : fmtSpeed(d.speed_bps)) + '</span></div></div>';
+      }
+      list.innerHTML = html;
+    }
+
+    function render() {
+      if (tab === 'downloads') renderDownloads();
+      else renderEvents();
+    }
+
+    function load() {
+      xhr('GET', '/api/inbox', null, function (d) { if (d && d.ok) { data = d; updateBadge(); if (tab === 'events') render(); } });
+      xhr('GET', '/api/inbox/downloads', null, function (d) {
+        if (d && d.ok) {
+          downloadItems = d.items || [];
+          var active = 0;
+          for (var i = 0; i < downloadItems.length; i++) if (downloadItems[i].status === 'active') active++;
+          var tabDl = document.getElementById('inbox_tab_dl_n');
+          if (tabDl) tabDl.textContent = active ? active : '';
+          if (tab === 'downloads') render();
+        }
+      });
+    }
+
+    function open() { panel.hidden = false; load(); }
+    function close() { panel.hidden = true; }
+
+    bell.addEventListener('click', function (ev) {
+      if (ev.stopPropagation) ev.stopPropagation();
+      if (panel.hidden) open(); else close();
+    });
+
+    var tabs = panel.querySelectorAll('.inbox_tab');
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].addEventListener('click', function () {
+        for (var j = 0; j < tabs.length; j++) tabs[j].classList.remove('on');
+        this.classList.add('on');
+        tab = this.getAttribute('data-tab');
+        render();
+      });
+    }
+
+    if (readall) readall.addEventListener('click', function () {
+      xhr('POST', '/api/inbox/read', {}, function (d) {
+        if (d && d.ok) { data.unread = 0; data.counts = {}; updateBadge(); if (tab === 'events') renderEvents(); }
+      });
+    });
+
+    document.addEventListener('click', function (ev) {
+      if (!panel.hidden && !panel.contains(ev.target) && ev.target !== bell) close();
+    });
+
+    load();
+    setInterval(load, 15000);
+  }
+
   domReady(function () {
     initCarousels();
     initDropdowns();
@@ -1108,6 +1271,7 @@
     initClientInstall();
     initChat();
     initDetails();
+    initInbox();
   });
 
   document.addEventListener('keydown', function (e) {

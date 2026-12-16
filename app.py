@@ -854,6 +854,7 @@ def inject_globals():
     """模板上下文注入：向所有模板提供公共变量与辅助函数。
     """
     pending = 0
+    inbox_unread = 0
     active_notices = []
     admin_pending_games = 0
     admin_pending_developers = 0
@@ -862,6 +863,9 @@ def inject_globals():
     if g.user:
         pending = get_db().execute(
             "SELECT COUNT(*) FROM friend_requests WHERE to_id=? AND status='pending'",
+            (g.user["id"],)).fetchone()[0]
+        inbox_unread = get_db().execute(
+            "SELECT COUNT(*) FROM inbox_events WHERE user_id=? AND read_at IS NULL",
             (g.user["id"],)).fetchone()[0]
         if g.user["is_admin"]:
             admin_pending_games = get_db().execute(
@@ -890,6 +894,7 @@ def inject_globals():
         in_cart=set(cart_ids()),
         chat=chat_snapshot(),
         friend_requests_pending=pending,
+        inbox_unread=inbox_unread,
         admin_pending_games=admin_pending_games,
         admin_pending_developers=admin_pending_developers,
         admin_pending_items=admin_pending_items,
@@ -2499,8 +2504,10 @@ def library():
             "WHERE a.game_id=? AND a.status='approved' ORDER BY unlocked DESC, a.id",
             (g.user["id"], selected["id"])).fetchall()]
         selected_saves = [dict(r) for r in db.execute(
-            "SELECT id, name, size, updated_at FROM cloud_saves WHERE game_id=? AND user_id=? "
-            "ORDER BY updated_at DESC, name", (selected["id"], g.user["id"])).fetchall()]
+            "SELECT cs.id, cs.name, cs.size, cs.updated_at, "
+            "(SELECT COUNT(*) FROM cloud_save_versions v WHERE v.game_id=cs.game_id AND v.user_id=cs.user_id AND v.name=cs.name) AS versions "
+            "FROM cloud_saves cs WHERE cs.game_id=? AND cs.user_id=? "
+            "ORDER BY cs.updated_at DESC, cs.name", (selected["id"], g.user["id"])).fetchall()]
     recent = sorted([x for x in games if x["last_played"]], key=lambda x: x["last_played"], reverse=True)[:4]
     return render_template("library.html", games=games, selected=selected, recent=recent, q=q, sort=sort,
                            flt=flt, counts=counts, lib_stats=lib_stats,
@@ -2840,10 +2847,13 @@ def chat_send(uid):
             return jsonify(ok=False, error="消息需要 1 到 500 个字。"), 400
         flash("消息需要 1 到 500 个字。", "error")
         return redirect(url_for("chat", **{"with": uid}))
-    get_db().execute(
+    db = get_db()
+    db.execute(
         "INSERT INTO messages (sender_id, recipient_id, body) VALUES (?,?,?)",
         (g.user["id"], uid, body))
-    get_db().commit()
+    _inbox_push(db, uid, "message", "新私信", g.user["nickname"] + "：" + body[:80],
+                "/chat?with=" + str(g.user["id"]), g.user["id"])
+    db.commit()
     if request.headers.get("X-Requested-With") == "fetch":
         return jsonify(ok=True, messages=_thread_messages(uid), chat=chat_snapshot())
     return redirect(url_for("chat", **{"with": uid}))
@@ -2914,6 +2924,8 @@ def friend_request_send():
         return back("你们已经成为好友。".format(), "success")
     db.execute("INSERT INTO friend_requests (from_id, to_id, message) VALUES (?,?,?)",
                (g.user["id"], other["id"], note))
+    _inbox_push(db, other["id"], "friend", "好友申请", g.user["nickname"] + " 想添加你为好友",
+                "/friends", g.user["id"])
     db.commit()
     return back("好友申请已发送给 {}。".format(other["nickname"]), "success")
 
@@ -5363,6 +5375,13 @@ def yqzxwork_achievement_unlock(appid, code):
         add_points(db, uid, ach["points"], "成就解锁：" + ach["name"])
     if ach["exp"]:
         add_exp(db, uid, ach["exp"], "成就解锁：" + ach["name"])
+    game = db.execute("SELECT name FROM games WHERE id=?", (appid,)).fetchone()
+    _inbox_push(db, uid, "achievement", "成就解锁", ach["name"] + " · " + (game["name"] if game else ""),
+                "/library?game=" + str(appid), ach["id"])
+    db.execute(
+        "INSERT INTO friend_activities (user_id, kind, appid, game_name, created_at) "
+        "VALUES (?,?,?,?,datetime('now','localtime'))",
+        (uid, "achievement", appid, (game["name"] if game else "") + " · " + ach["name"]))
     db.commit()
     balance = db.execute("SELECT wallet_cents FROM users WHERE id=?", (uid,)).fetchone()[0]
     return jsonify(ok=True, unlocked=True, code=code, name=ach["name"],
@@ -5914,6 +5933,10 @@ def _activity_text(row):
         return "开始玩 " + (row["game_name"] or "游戏")
     if row["kind"] == "stop":
         return "结束了 " + (row["game_name"] or "游戏")
+    if row["kind"] == "achievement":
+        return "解锁成就 " + (row["game_name"] or "")
+    if row["kind"] == "install":
+        return "安装了 " + (row["game_name"] or "游戏")
     return "上线了"
 
 
@@ -6012,6 +6035,8 @@ def client_social_thread(uid):
             return jsonify(ok=False, error="消息需要 1 到 500 个字。"), 400
         db.execute("INSERT INTO messages (sender_id, recipient_id, body) VALUES (?,?,?)",
                    (user["id"], uid, body))
+        _inbox_push(db, uid, "message", "新私信", user["nickname"] + "：" + body[:80],
+                    "/chat?with=" + str(user["id"]), user["id"])
         db.commit()
     else:
         db.execute(
@@ -7181,6 +7206,390 @@ def logout():
     """
     session.pop("uid", None)
     return redirect(url_for("index"))
+
+
+
+# ================================================================
+# 联动中心：统一收件箱 / 下载进度 / 好友动态 / 成就与云存档同步
+# 网页端（session + CSRF）与客户端（account_token Bearer）双通道。
+# ================================================================
+
+def _inbox_user():
+    """解析当前请求用户：优先 Bearer account_token（客户端），否则 session（网页）。"""
+    user = _account_user()
+    if user is not None:
+        return user, "client"
+    if g.user is not None:
+        return g.user, "web"
+    return None, None
+
+
+def _inbox_push(db, uid, kind, title, body="", url="", ref_id=None):
+    """向用户收件箱写入一条事件（去重：同 ref_id + kind 未读时跳过）。"""
+    if ref_id is not None:
+        exists = db.execute(
+            "SELECT 1 FROM inbox_events WHERE user_id=? AND kind=? AND ref_id=? AND read_at IS NULL",
+            (uid, kind, ref_id)).fetchone()
+        if exists:
+            return
+    db.execute(
+        "INSERT INTO inbox_events (user_id, kind, title, body, url, ref_id) VALUES (?,?,?,?,?,?)",
+        (uid, kind, title or "", body or "", url or "", ref_id))
+
+
+def _inbox_payload(db, uid):
+    """聚合收件箱：未读计数（按类型）+ 最近 30 条事件。"""
+    rows = db.execute(
+        "SELECT id, kind, title, body, url, ref_id, read_at, created_at "
+        "FROM inbox_events WHERE user_id=? ORDER BY id DESC LIMIT 30", (uid,)).fetchall()
+    counts = {}
+    for c in db.execute(
+            "SELECT kind, COUNT(*) AS n FROM inbox_events WHERE user_id=? AND read_at IS NULL GROUP BY kind",
+            (uid,)):
+        counts[c["kind"]] = c["n"]
+    items = [{
+        "id": r["id"], "kind": r["kind"], "title": r["title"], "body": r["body"],
+        "url": r["url"], "ref_id": r["ref_id"], "read": bool(r["read_at"]),
+        "at": r["created_at"] or "",
+    } for r in rows]
+    return {"items": items, "counts": counts, "unread": sum(counts.values())}
+
+
+@app.route("/api/inbox")
+def inbox_summary():
+    """网页端：当前用户收件箱摘要（session 鉴权，供顶栏铃铛轮询）。"""
+    if g.user is None:
+        return jsonify(ok=False, error="请先登录。"), 401
+    return jsonify(ok=True, **_inbox_payload(get_db(), g.user["id"]))
+
+
+@app.route("/api/inbox/read", methods=["POST"])
+def inbox_read():
+    """网页端：标记收件箱事件已读（全部或指定 ids）。"""
+    if g.user is None:
+        return jsonify(ok=False, error="请先登录。"), 401
+    payload = request.get_json(silent=True) or {}
+    db = get_db()
+    ids = payload.get("ids")
+    if ids:
+        marks = ",".join("?" * len(ids))
+        db.execute("UPDATE inbox_events SET read_at=datetime('now','localtime') "
+                   "WHERE user_id=? AND id IN ({})".format(marks), [g.user["id"]] + list(ids))
+    else:
+        db.execute("UPDATE inbox_events SET read_at=datetime('now','localtime') "
+                   "WHERE user_id=? AND read_at IS NULL", (g.user["id"],))
+    db.commit()
+    return jsonify(ok=True)
+
+
+@app.route("/api/client/v1/inbox")
+def client_inbox():
+    """客户端：统一收件箱（account_token 鉴权）。"""
+    user, err = _require_account()
+    if err:
+        return err
+    return jsonify(ok=True, **_inbox_payload(get_db(), user["id"]))
+
+
+@app.route("/api/client/v1/inbox/read", methods=["POST"])
+def client_inbox_read():
+    """客户端：标记收件箱已读。"""
+    user, err = _require_account()
+    if err:
+        return err
+    payload = request.get_json(silent=True) or {}
+    db = get_db()
+    ids = payload.get("ids")
+    if ids:
+        marks = ",".join("?" * len(ids))
+        db.execute("UPDATE inbox_events SET read_at=datetime('now','localtime') "
+                   "WHERE user_id=? AND id IN ({})".format(marks), [user["id"]] + list(ids))
+    else:
+        db.execute("UPDATE inbox_events SET read_at=datetime('now','localtime') "
+                   "WHERE user_id=? AND read_at IS NULL", (user["id"],))
+    db.commit()
+    return jsonify(ok=True)
+
+
+# ---------------------------------------------------------------- 下载 / 安装进度同步
+@app.route("/api/client/v1/downloads/progress", methods=["POST"])
+def client_downloads_report():
+    """客户端上报下载/安装进度（account_token 鉴权）。
+    接收 {items:[{appid,name,phase,percent,received,total,speed_bps,eta_sec,status}]}。
+    phase: queued/downloading/extracting/installing/done/failed；
+    status: active/done/failed/cancelled。完成时回写 library.installed 并推送收件箱事件。
+    """
+    user, err = _require_account()
+    if err:
+        return err
+    payload = request.get_json(silent=True) or {}
+    items = payload.get("items")
+    if not isinstance(items, list):
+        return jsonify(ok=False, error="items 必须是数组。"), 400
+    db = get_db()
+    uid = user["id"]
+    for it in items[:100]:
+        try:
+            appid = int(it.get("appid"))
+        except (TypeError, ValueError):
+            continue
+        name = str(it.get("name") or "")[:200]
+        phase = str(it.get("phase") or "queued")[:24]
+        status = str(it.get("status") or "active")[:16]
+        def _i(key, default=0):
+            try:
+                return max(0, int(it.get(key, default)))
+            except (TypeError, ValueError):
+                return default
+        percent = min(100, _i("percent"))
+        received, total = _i("received"), _i("total")
+        speed, eta = _i("speed_bps"), _i("eta_sec")
+        finished = datetime.now().strftime("%Y-%m-%d %H:%M:%S") if status in ("done", "failed", "cancelled") else None
+        db.execute(
+            "INSERT INTO client_downloads (user_id, appid, name, phase, percent, received, total, "
+            "speed_bps, eta_sec, status, updated_at, finished_at) VALUES (?,?,?,?,?,?,?,?,?,?,datetime('now','localtime'),?) "
+            "ON CONFLICT(user_id, appid) DO UPDATE SET name=excluded.name, phase=excluded.phase, "
+            "percent=excluded.percent, received=excluded.received, total=excluded.total, "
+            "speed_bps=excluded.speed_bps, eta_sec=excluded.eta_sec, status=excluded.status, "
+            "updated_at=excluded.updated_at, finished_at=COALESCE(excluded.finished_at, client_downloads.finished_at)",
+            (uid, appid, name, phase, percent, received, total, speed, eta, status, finished))
+        if status == "done":
+            game = db.execute("SELECT name FROM games WHERE id=?", (appid,)).fetchone()
+            gname = game["name"] if game else (name or ("应用 " + str(appid)))
+            db.execute("UPDATE library SET installed=1 WHERE user_id=? AND game_id=?", (uid, appid))
+            _inbox_push(db, uid, "download", "安装完成", gname, "/library?game=" + str(appid), appid)
+            db.execute(
+                "INSERT INTO friend_activities (user_id, kind, appid, game_name, created_at) "
+                "VALUES (?,?,?,?,datetime('now','localtime'))", (uid, "install", appid, gname))
+    db.commit()
+    return jsonify(ok=True)
+
+
+def _client_downloads_payload(db, uid):
+    rows = db.execute(
+        "SELECT appid, name, phase, percent, received, total, speed_bps, eta_sec, status, updated_at "
+        "FROM client_downloads WHERE user_id=? ORDER BY "
+        "CASE status WHEN 'active' THEN 0 ELSE 1 END, updated_at DESC LIMIT 20", (uid,)).fetchall()
+    return [{"appid": r["appid"], "name": r["name"], "phase": r["phase"], "percent": r["percent"],
+             "received": r["received"], "total": r["total"], "speed_bps": r["speed_bps"],
+             "eta_sec": r["eta_sec"], "status": r["status"], "updated_at": r["updated_at"]} for r in rows]
+
+
+@app.route("/api/client/v1/downloads")
+def client_downloads_list():
+    """客户端：查询自己账号下所有客户端的下载进度。"""
+    user, err = _require_account()
+    if err:
+        return err
+    return jsonify(ok=True, items=_client_downloads_payload(get_db(), user["id"]))
+
+
+@app.route("/api/inbox/downloads")
+def web_downloads_list():
+    """网页端：当前用户下载进度（session 鉴权）。"""
+    if g.user is None:
+        return jsonify(ok=False, error="请先登录。"), 401
+    return jsonify(ok=True, items=_client_downloads_payload(get_db(), g.user["id"]))
+
+
+@app.route("/api/client/v1/downloads/<int:appid>/clear", methods=["POST"])
+def client_download_clear(appid):
+    """客户端：清除一条已完成的下载记录。"""
+    user, err = _require_account()
+    if err:
+        return err
+    db = get_db()
+    db.execute("DELETE FROM client_downloads WHERE user_id=? AND appid=?", (user["id"], appid))
+    db.commit()
+    return jsonify(ok=True)
+
+
+# ---------------------------------------------------------------- 好友动态增强
+@app.route("/api/client/v1/activity")
+def client_activity():
+    """客户端：好友动态（分页）。"""
+    user, err = _require_account()
+    if err:
+        return err
+    db = get_db()
+    uid = user["id"]
+    try:
+        page = max(1, int(request.args.get("page", 1)))
+    except (TypeError, ValueError):
+        page = 1
+    size = 20
+    rows = db.execute(
+        "SELECT a.id, a.user_id, a.kind, a.appid, a.game_name, a.created_at, u.nickname, u.username "
+        "FROM friend_activities a JOIN users u ON u.id=a.user_id "
+        "JOIN friends f ON f.friend_id=a.user_id AND f.user_id=? "
+        "WHERE a.created_at >= datetime('now','localtime', ?) "
+        "ORDER BY a.id DESC LIMIT ? OFFSET ?",
+        (uid, "-{} days".format(ACTIVITY_DAYS), size, (page - 1) * size)).fetchall()
+    items = [{"id": r["id"], "user_id": r["user_id"], "nickname": r["nickname"],
+              "username": r["username"], "kind": r["kind"], "appid": r["appid"],
+              "game_name": r["game_name"] or "", "text": _activity_text(r),
+              "at": r["created_at"] or ""} for r in rows]
+    return jsonify(ok=True, items=items, page=page, has_more=len(items) == size)
+
+
+# ---------------------------------------------------------------- 客户端成就与云存档（account_token）
+@app.route("/api/client/v1/apps/<int:appid>/achievements", methods=["GET"])
+def client_achievements(appid):
+    """客户端：应用成就列表（account_token，直接复用 SDK 逻辑）。"""
+    user, err = _account_owns(appid)
+    if err:
+        return err
+    db = get_db()
+    uid = user["id"]
+    rows = db.execute(
+        "SELECT a.*, CASE WHEN ua.user_id IS NULL THEN 0 ELSE 1 END AS unlocked, ua.unlocked_at "
+        "FROM achievements a LEFT JOIN user_achievements ua "
+        "ON ua.achievement_id=a.id AND ua.user_id=? WHERE a.game_id=? AND a.status='approved' ORDER BY a.id",
+        (uid, appid)).fetchall()
+    return jsonify(ok=True, achievements=[{
+        "code": a["code"], "name": a["name"], "description": a["description"],
+        "icon": a["icon"], "points": a["points"], "exp": a["exp"],
+        "unlocked": bool(a["unlocked"]), "unlocked_at": a["unlocked_at"] or "",
+    } for a in rows])
+
+
+@app.route("/api/client/v1/apps/<int:appid>/achievements/<code>/unlock", methods=["POST"])
+def client_achievement_unlock(appid, code):
+    """客户端：解锁成就（account_token，发点与经验、幂等、推送收件箱）。"""
+    user, err = _account_owns(appid)
+    if err:
+        return err
+    db = get_db()
+    uid = user["id"]
+    ach = db.execute("SELECT * FROM achievements WHERE game_id=? AND code=? AND status='approved'",
+                     (appid, code)).fetchone()
+    if ach is None:
+        return jsonify(ok=False, error="成就不存在。"), 404
+    if db.execute("SELECT 1 FROM user_achievements WHERE user_id=? AND achievement_id=?",
+                  (uid, ach["id"])).fetchone():
+        return jsonify(ok=True, unlocked=False, error="成就已解锁。")
+    db.execute("INSERT INTO user_achievements (user_id, achievement_id) VALUES (?,?)", (uid, ach["id"]))
+    if ach["points"]:
+        add_points(db, uid, ach["points"], "成就解锁：" + ach["name"])
+    if ach["exp"]:
+        add_exp(db, uid, ach["exp"], "成就解锁：" + ach["name"])
+    game = db.execute("SELECT name FROM games WHERE id=?", (appid,)).fetchone()
+    _inbox_push(db, uid, "achievement", "成就解锁", ach["name"] + " · " + (game["name"] if game else ""),
+                "/library?game=" + str(appid), ach["id"])
+    db.execute(
+        "INSERT INTO friend_activities (user_id, kind, appid, game_name, created_at) "
+        "VALUES (?,?,?,?,datetime('now','localtime'))",
+        (uid, "achievement", appid, (game["name"] if game else "") + " · " + ach["name"]))
+    db.commit()
+    balance = db.execute("SELECT wallet_cents FROM users WHERE id=?", (uid,)).fetchone()[0]
+    return jsonify(ok=True, unlocked=True, code=code, name=ach["name"],
+                   points=ach["points"], exp=ach["exp"], wallet=balance)
+
+
+@app.route("/api/client/v1/apps/<int:appid>/cloud/<path:name>/versions", methods=["GET"])
+def client_cloud_versions(appid, name):
+    """客户端：云存档历史版本（account_token）。"""
+    user, err = _account_owns(appid)
+    if err:
+        return err
+    safe = _safe_save_name(name)
+    if safe is None:
+        return jsonify(ok=False, error="存档名不合法。"), 400
+    versions = get_db().execute(
+        "SELECT version, size, created_at FROM cloud_save_versions WHERE game_id=? AND user_id=? AND name=? "
+        "ORDER BY version DESC", (appid, user["id"], safe)).fetchall()
+    return jsonify(ok=True, versions=[{"version": v["version"], "bytes": v["size"],
+                                       "created_at": v["created_at"]} for v in versions])
+
+
+@app.route("/api/client/v1/apps/<int:appid>/cloud/<path:name>/restore", methods=["POST"])
+def client_cloud_restore(appid, name):
+    """客户端：云存档版本回滚（account_token）。"""
+    user, err = _account_owns(appid)
+    if err:
+        return err
+    safe = _safe_save_name(name)
+    if safe is None:
+        return jsonify(ok=False, error="存档名不合法。"), 400
+    payload = request.get_json(silent=True) or {}
+    try:
+        version = int(payload.get("version", 0))
+    except (TypeError, ValueError):
+        version = 0
+    db = get_db()
+    v = db.execute(
+        "SELECT body, size FROM cloud_save_versions WHERE game_id=? AND user_id=? AND name=? AND version=?",
+        (appid, user["id"], safe, version)).fetchone()
+    if v is None:
+        return jsonify(ok=False, error="该版本不存在。"), 404
+    db.execute(
+        "INSERT INTO cloud_saves (game_id, user_id, name, size, body, updated_at) VALUES (?,?,?,?,?,datetime('now','localtime')) "
+        "ON CONFLICT(game_id, user_id, name) DO UPDATE SET size=excluded.size, body=excluded.body, "
+        "updated_at=datetime('now','localtime')",
+        (appid, user["id"], safe, v["size"], v["body"]))
+    _inbox_push(db, user["id"], "cloud", "云存档已回滚", safe + " → v" + str(version),
+                "/library?game=" + str(appid), appid)
+    db.commit()
+    return jsonify(ok=True, name=safe, version=version, bytes=v["size"])
+
+
+# ---------------------------------------------------------------- 网页端云存档回滚 / 好友动态文案
+@app.route("/library/<int:gid>/save/<path:name>/versions", methods=["GET"])
+@login_required
+def web_save_versions(gid, name):
+    """网页端：查看云存档历史版本。"""
+    safe = _safe_save_name(name)
+    if safe is None:
+        return jsonify(ok=False, error="存档名不合法。"), 400
+    rows = get_db().execute(
+        "SELECT version, size, created_at FROM cloud_save_versions WHERE game_id=? AND user_id=? AND name=? "
+        "ORDER BY version DESC", (gid, g.user["id"], safe)).fetchall()
+    return jsonify(ok=True, versions=[{"version": r["version"], "bytes": r["size"],
+                                       "created_at": r["created_at"]} for r in rows])
+
+
+@app.route("/library/<int:gid>/save/<path:name>/restore", methods=["POST"])
+@login_required
+def web_save_restore(gid, name):
+    """网页端：回滚云存档版本。"""
+    safe = _safe_save_name(name)
+    if safe is None:
+        flash("存档名不合法。", "error")
+        return redirect(url_for("library", game=gid))
+    try:
+        version = int(request.form.get("version", 0))
+    except (TypeError, ValueError):
+        version = 0
+    db = get_db()
+    v = db.execute(
+        "SELECT body, size FROM cloud_save_versions WHERE game_id=? AND user_id=? AND name=? AND version=?",
+        (gid, g.user["id"], safe, version)).fetchone()
+    if v is None:
+        flash("该版本不存在。", "error")
+        return redirect(url_for("library", game=gid))
+    db.execute(
+        "INSERT INTO cloud_saves (game_id, user_id, name, size, body, updated_at) VALUES (?,?,?,?,?,datetime('now','localtime')) "
+        "ON CONFLICT(game_id, user_id, name) DO UPDATE SET size=excluded.size, body=excluded.body, "
+        "updated_at=datetime('now','localtime')",
+        (gid, g.user["id"], safe, v["size"], v["body"]))
+    _inbox_push(db, g.user["id"], "cloud", "云存档已回滚", safe + " → v" + str(version),
+                "/library?game=" + str(gid), gid)
+    db.commit()
+    flash("已将存档 {} 回滚到版本 {}。".format(safe, version), "success")
+    return redirect(url_for("library", game=gid))
+
+
+@app.route("/notices/push-read", methods=["POST"])
+@login_required
+def notice_broadcast_read():
+    """网页端：把当前所有站内广播通知标记为已读（铃铛一键已读）。"""
+    db = get_db()
+    db.execute("INSERT OR IGNORE INTO notification_reads (user_id, notification_id, read_at) "
+               "SELECT ?, id, datetime('now','localtime') FROM notifications WHERE is_active=1",
+               (g.user["id"],))
+    db.commit()
+    return jsonify(ok=True)
+
 
 
 @app.errorhandler(403)

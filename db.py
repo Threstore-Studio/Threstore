@@ -542,6 +542,39 @@ CREATE TABLE IF NOT EXISTS revenue_shares (
     created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 CREATE INDEX IF NOT EXISTS idx_revenue_dev ON revenue_shares(developer_id, id DESC);
+
+-- 联动：统一收件箱事件流（私信 / 好友申请 / 成就 / 下载 / 云存档 / 系统）
+CREATE TABLE IF NOT EXISTS inbox_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    url TEXT NOT NULL DEFAULT '',
+    ref_id INTEGER,
+    read_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_inbox_user ON inbox_events(user_id, id DESC);
+CREATE INDEX IF NOT EXISTS idx_inbox_unread ON inbox_events(user_id, read_at);
+
+-- 联动：客户端下载/安装进度（每个用户每个应用一条，客户端上报、网页轮询）
+CREATE TABLE IF NOT EXISTS client_downloads (
+    user_id INTEGER NOT NULL,
+    appid INTEGER NOT NULL,
+    name TEXT NOT NULL DEFAULT '',
+    phase TEXT NOT NULL DEFAULT 'queued',
+    percent INTEGER NOT NULL DEFAULT 0,
+    received INTEGER NOT NULL DEFAULT 0,
+    total INTEGER NOT NULL DEFAULT 0,
+    speed_bps INTEGER NOT NULL DEFAULT 0,
+    eta_sec INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'active',
+    updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    finished_at TEXT,
+    PRIMARY KEY (user_id, appid)
+);
+CREATE INDEX IF NOT EXISTS idx_client_dl_user ON client_downloads(user_id, status);
 """
 
 

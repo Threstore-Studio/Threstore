@@ -388,3 +388,11 @@ input, select, textarea, button { max-width: 100%; }
   .lib_ov_num { font-size: 24px; }
   .chat_side_title { font-size: 16px; }
 }
+
+/* 通知中心：小屏固定到视口，避免左侧裁切 */
+@media (max-width: 720px) {
+  .inbox_panel {
+    position: fixed; top: 52px; left: 8px; right: 8px;
+    width: auto; max-width: none;
+  }
+}

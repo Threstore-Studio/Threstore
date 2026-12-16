@@ -141,7 +141,7 @@
             {% if selected_saves %}
             <ul class="lib_save_list">
               {% for s in selected_saves %}
-              <li>
+              <li class="lib_save_row">
                 <span class="lib_save_icon" aria-hidden="true">
                   <svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 1h7l3 3v11H3zM9.5 1v3.5H13M5 8.5h6M5 11h6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
                 </span>
@@ -149,6 +149,7 @@
                   <b>{{ s.name }}</b>
                   <em>{% if s.size >= 1048576 %}{{ '%.1f'|format(s.size / 1048576) }} MB{% elif s.size >= 1024 %}{{ '%.1f'|format(s.size / 1024) }} KB{% else %}{{ s.size }} B{% endif %} · {{ (s.updated_at or '')[:16] }}</em>
                 </div>
+                {% if s.versions %}<button type="button" class="lib_save_hist" data-gid="{{ selected.id }}" data-name="{{ s.name }}" title="查看历史版本">历史 {{ s.versions }}</button>{% endif %}
                 <a class="lib_save_dl" href="{{ url_for('library_save_download', gid=selected.id, name=s.name) }}">下载</a>
               </li>
               {% endfor %}
@@ -291,4 +292,56 @@
   input.addEventListener('input', apply);
 })();
 </script>
+
+<!-- 云存档历史版本弹层 -->
+<div class="lib_hist_modal" id="lib_hist_modal" hidden>
+  <div class="lib_hist_card" role="dialog" aria-modal="true" aria-label="云存档历史版本">
+    <header><b id="lib_hist_title">历史版本</b><button type="button" id="lib_hist_close" aria-label="关闭">×</button></header>
+    <div class="lib_hist_body" id="lib_hist_body"><p class="lib_panel_empty">加载中…</p></div>
+  </div>
+</div>
+<script>
+(function () {
+  'use strict';
+  var modal = document.getElementById('lib_hist_modal');
+  if (!modal) return;
+  var body = document.getElementById('lib_hist_body');
+  var title = document.getElementById('lib_hist_title');
+  var csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
+  var curGid = 0, curName = '';
+  function fmt(n) { n = Number(n) || 0; return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n >= 1024 ? (n / 1024).toFixed(1) + ' KB' : n + ' B'; }
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
+  function open(gid, name) {
+    curGid = gid; curName = name; title.textContent = name + ' · 历史版本';
+    modal.hidden = false; body.innerHTML = '<p class="lib_panel_empty">加载中…</p>';
+    var x = new XMLHttpRequest();
+    x.open('GET', '/library/' + gid + '/save/' + encodeURIComponent(name) + '/versions', true);
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4) return;
+      try {
+        var d = JSON.parse(x.responseText);
+        if (!d.ok || !d.versions || !d.versions.length) { body.innerHTML = '<p class="lib_panel_empty">暂无历史版本。</p>'; return; }
+        var html = '<ul class="lib_hist_list">';
+        for (var i = 0; i < d.versions.length; i++) {
+          var v = d.versions[i];
+          html += '<li><span class="lib_hist_ver">v' + esc(v.version) + '</span>' +
+            '<em>' + fmt(v.bytes) + ' · ' + esc((v.created_at || '').slice(5, 16)) + '</em>' +
+            '<form method="post" action="/library/' + gid + '/save/' + encodeURIComponent(name) + '/restore">' +
+            '<input type="hidden" name="csrf" value="' + esc(csrf) + '"><input type="hidden" name="version" value="' + esc(v.version) + '">' +
+            '<button type="submit">回滚到此版本</button></form></li>';
+        }
+        body.innerHTML = html + '</ul>';
+      } catch (e) { body.innerHTML = '<p class="lib_panel_empty">加载失败。</p>'; }
+    };
+    x.send();
+  }
+  var btns = document.querySelectorAll('.lib_save_hist');
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].addEventListener('click', function () { open(this.getAttribute('data-gid'), this.getAttribute('data-name')); });
+  }
+  document.getElementById('lib_hist_close').addEventListener('click', function () { modal.hidden = true; });
+  modal.addEventListener('click', function (e) { if (e.target === modal) modal.hidden = true; });
+})();
+</script>
+
 {% endblock %}

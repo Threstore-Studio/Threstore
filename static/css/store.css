@@ -2652,3 +2652,109 @@ body.chat_page #page { overflow: hidden; }
 .chat_recent_who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .chat_recent_who b { font-size: 12.5px; font-weight: 500; color: #eaeaea; }
 .chat_recent_who em { font-style: normal; font-size: 11px; color: #777; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ============================================================
+   联动中心：通知铃铛 + 收件箱面板（MONO 黑白）
+   ============================================================ */
+.inbox_widget { position: relative; }
+.inbox_bell {
+  width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center;
+  position: relative; color: #cfcfcf; background: #161616; border: 1px solid #262626;
+  border-radius: 9px; cursor: pointer; transition: background .15s, color .15s, border-color .15s;
+}
+.inbox_bell:hover { background: #fff; color: #111; border-color: #fff; }
+.inbox_badge {
+  position: absolute; top: -5px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px;
+  border-radius: 999px; background: #fff; color: #111; border: 2px solid #0b0b0b;
+  font-size: 10px; font-weight: 700; line-height: 13px; text-align: center;
+}
+.inbox_badge.hidden { display: none; }
+.inbox_panel {
+  position: absolute; top: 42px; right: 0; width: 340px; max-width: calc(100vw - 24px);
+  background: #121212; border: 1px solid #2b2b2b; border-radius: 12px;
+  box-shadow: 0 18px 48px rgba(0,0,0,.55); overflow: hidden; z-index: 80;
+}
+.inbox_panel[hidden] { display: none; }
+.inbox_tabs { display: flex; align-items: center; gap: 4px; padding: 8px 10px; border-bottom: 1px solid #232323; }
+.inbox_tab {
+  padding: 5px 12px; border-radius: 7px; font: inherit; font-size: 12px; color: #909090;
+  background: transparent; border: 1px solid transparent; cursor: pointer;
+}
+.inbox_tab:hover { color: #eee; }
+.inbox_tab.on { color: #111; background: #efefef; font-weight: 600; }
+.inbox_tab_n { font-size: 10px; opacity: .7; margin-left: 2px; }
+.inbox_readall {
+  margin-left: auto; padding: 4px 8px; border-radius: 6px; font: inherit; font-size: 11px;
+  color: #9a9a9a; background: transparent; border: 1px solid #2a2a2a; cursor: pointer;
+}
+.inbox_readall:hover { color: #fff; border-color: #555; }
+.inbox_list { max-height: 360px; overflow-y: auto; }
+.inbox_loading, .inbox_empty { padding: 32px 18px; text-align: center; color: #777; font-size: 12.5px; }
+.inbox_item {
+  display: flex; gap: 10px; padding: 11px 14px; border-bottom: 1px solid #1d1d1d;
+  text-decoration: none; color: inherit; transition: background .15s;
+}
+.inbox_item:hover { background: #1a1a1a; }
+.inbox_item.unread { background: #171717; }
+.inbox_item.unread::before {
+  content: ""; width: 6px; height: 6px; border-radius: 50%; background: #fff; flex: none; margin-top: 6px;
+}
+.inbox_item_ico {
+  width: 30px; height: 30px; border-radius: 8px; background: #202020; color: #cfcfcf;
+  display: grid; place-items: center; flex: none; font-size: 13px;
+}
+.inbox_item_who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.inbox_item_who b { font-size: 12.5px; font-weight: 600; color: #eee; }
+.inbox_item_who em { font-style: normal; font-size: 11.5px; color: #8d8d8d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inbox_item_who time { font-size: 10px; color: #5f5f5f; }
+.inbox_item_tag { font-size: 10px; color: #7d7d7d; border: 1px solid #2b2b2b; border-radius: 999px; padding: 1px 7px; height: fit-content; flex: none; }
+.inbox_footer { display: block; padding: 10px 14px; text-align: center; font-size: 12px; color: #bbb; border-top: 1px solid #232323; }
+.inbox_footer:hover { color: #fff; background: #181818; }
+.inbox_dl { padding: 12px 14px; border-bottom: 1px solid #1d1d1d; }
+.inbox_dl_head { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: #e6e6e6; margin-bottom: 6px; }
+.inbox_dl_head span { color: #8a8a8a; font-size: 11px; white-space: nowrap; }
+.inbox_dl_bar { height: 5px; border-radius: 999px; background: #262626; overflow: hidden; }
+.inbox_dl_bar i { display: block; height: 100%; background: #fff; border-radius: 999px; transition: width .3s; }
+.inbox_dl_meta { display: flex; justify-content: space-between; margin-top: 5px; font-size: 10.5px; color: #6f6f6f; }
+.inbox_dl_meta.done { color: #cfcfcf; }
+
+/* 云存档历史版本 */
+.lib_save_row { flex-wrap: wrap; }
+.lib_save_hist {
+  flex: none; font-size: 11px; padding: 5px 9px; border-radius: 8px; cursor: pointer;
+  border: 1px solid #333; color: #c8c8c8; background: #181818; font: inherit; font-size: 11px;
+}
+.lib_save_hist:hover { color: #111; background: #fff; border-color: #fff; }
+.lib_hist_modal {
+  position: fixed; inset: 0; background: rgba(0,0,0,.72); z-index: 200;
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+.lib_hist_modal[hidden] { display: none; }
+.lib_hist_card {
+  width: 460px; max-width: 100%; max-height: 80vh; overflow: hidden;
+  background: #141414; border: 1px solid #2c2c2c; border-radius: 12px;
+  box-shadow: 0 20px 60px rgba(0,0,0,.6); display: flex; flex-direction: column;
+}
+.lib_hist_card header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 18px; border-bottom: 1px solid #232323;
+}
+.lib_hist_card header b { font-size: 14px; font-weight: 600; }
+.lib_hist_card header button {
+  width: 28px; height: 28px; border-radius: 7px; border: 1px solid #2c2c2c;
+  background: #1c1c1c; color: #ccc; cursor: pointer; font-size: 16px; line-height: 1;
+}
+.lib_hist_card header button:hover { background: #fff; color: #111; }
+.lib_hist_body { padding: 8px 18px 18px; overflow-y: auto; }
+.lib_hist_list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.lib_hist_list li {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  border-radius: 9px; background: #101010; border: 1px solid #1e1e1e;
+}
+.lib_hist_ver { font-size: 13px; font-weight: 600; color: #fff; flex: none; }
+.lib_hist_list em { font-style: normal; font-size: 11.5px; color: #7f7f7f; flex: 1; }
+.lib_hist_list button {
+  padding: 5px 12px; border-radius: 8px; border: 1px solid #333; color: #ddd;
+  background: #181818; font: inherit; font-size: 11.5px; cursor: pointer; flex: none;
+}
+.lib_hist_list button:hover { color: #111; background: #fff; border-color: #fff; }
