@@ -177,6 +177,8 @@ CREATE TABLE IF NOT EXISTS builds (
     installer_args TEXT NOT NULL DEFAULT '',
     launch_exe TEXT NOT NULL DEFAULT '',
     rollout_percent INTEGER NOT NULL DEFAULT 100,
+    channel TEXT NOT NULL DEFAULT 'stable',
+    changelog TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 CREATE TABLE IF NOT EXISTS steam_keys (
@@ -673,6 +675,11 @@ def init_db(path, force=False):
         conn.execute("ALTER TABLE reviews ADD COLUMN replied_at TEXT NOT NULL DEFAULT ''")
     if "rollout_percent" not in bcols:
         conn.execute("ALTER TABLE builds ADD COLUMN rollout_percent INTEGER NOT NULL DEFAULT 100")
+    # 版本管理：通道标签（stable/beta/lts）与变更说明，支持类 Git 的版本回退展示。
+    if "channel" not in bcols:
+        conn.execute("ALTER TABLE builds ADD COLUMN channel TEXT NOT NULL DEFAULT 'stable'")
+    if "changelog" not in bcols:
+        conn.execute("ALTER TABLE builds ADD COLUMN changelog TEXT NOT NULL DEFAULT ''")
     if "developer_id" not in gcols and "developer_id" not in {r[1] for r in conn.execute("PRAGMA table_info(games)")}:
         conn.execute("ALTER TABLE games ADD COLUMN developer_id INTEGER")
     if "current_build_id" not in gcols:

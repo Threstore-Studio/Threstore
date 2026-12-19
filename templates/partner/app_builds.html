@@ -42,6 +42,15 @@
             </select>
           </div>
           <div class="field">
+            <label>版本通道</label>
+            <select name="channel">
+              {% for key, label in channel_labels.items() %}
+              <option value="{{ key }}" {% if key == 'stable' %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <p class="hint">稳定版 / 测试版 / 长期支持，客户端可按通道筛选版本。</p>
+          </div>
+          <div class="field">
             <label>安装类型</label>
             <select name="install_method">
               {% for key, label in methods %}
@@ -96,6 +105,11 @@
           <a class="filter_chip{% if not status_filter %} active{% endif %}" href="{{ url_for('partner_app_builds', gid=game.id, branch=branch_filter) }}">全部</a>
           <a class="filter_chip{% if status_filter == 'published' %} active{% endif %}" href="{{ url_for('partner_app_builds', gid=game.id, branch=branch_filter, status='published') }}">已发布</a>
           <a class="filter_chip{% if status_filter == 'draft' %} active{% endif %}" href="{{ url_for('partner_app_builds', gid=game.id, branch=branch_filter, status='draft') }}">草稿</a>
+          <span class="hint">通道：</span>
+          <a class="filter_chip{% if not channel_filter %} active{% endif %}" href="{{ url_for('partner_app_builds', gid=game.id, branch=branch_filter, status=status_filter) }}">全部</a>
+          {% for key, label in channel_labels.items() %}
+          <a class="filter_chip{% if channel_filter == key %} active{% endif %}" href="{{ url_for('partner_app_builds', gid=game.id, branch=branch_filter, status=status_filter, channel=key) }}">{{ label }}</a>
+          {% endfor %}
         </div>
       </div>
       {% if builds %}
@@ -104,13 +118,18 @@
         <tbody>
         {% for b in builds %}
         <tr>
-          <td class="version_no">v{{ b.version }}
+          <td class="version_no">
+            <div class="version_title_row">v{{ b.version }}
             {% if b.id == current_build_id %}<span class="version_latest">商店在用</span>
             {% elif b.branch == 'default' and b.status == 'published' and b.version == latest_version %}<span class="version_latest">最新</span>{% endif %}
-            {% if b.notes %}<div class="version_notes" title="{{ b.notes }}">{{ b.notes }}</div>{% endif %}
+            </div>
+            {% set ch_log = b.changelog|default('') if b.changelog is defined else '' %}
+            {% if ch_log %}<div class="version_changelog" title="{{ ch_log }}">{{ ch_log }}</div>
+            {% elif b.notes %}<div class="version_notes" title="{{ b.notes }}">{{ b.notes }}</div>{% endif %}
           </td>
           <td>
             <span class="channel_pill {{ b.branch }}">{{ {'default': '正式', 'beta': '测试', 'internal': '内测'}.get(b.branch, b.branch) }}</span>
+            <span class="tag_channel tpl-{{ b.channel|default('stable') }}">{{ channel_labels.get(b.channel|default('stable'), b.channel|default('stable')) }}</span>
             <span class="status_pill{% if b.status != 'published' %} draft{% endif %}">{{ '已发布' if b.status == 'published' else '草稿' }}</span>
           </td>
           <td>
@@ -149,15 +168,24 @@
             {% if b.id == current_build_id %}
             <form method="post"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="current-clear"><button type="submit">取消指定</button></form>
             {% else %}
-            <form method="post"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="bid" value="{{ b.id }}"><button name="action" value="current" type="submit">设为商店在用</button></form>
+            <form method="post" onsubmit="return confirm('将玩家当前下载的版本切换为 v{{ b.version }}？确定后玩家检查更新或重启客户端会切换到此版本。');">
+              <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="bid" value="{{ b.id }}">
+              <button name="action" value="current" type="submit" class="rollback_btn">设为在用 / 回退</button>
+            </form>
             {% endif %}
             {% endif %}
-            <details class="notes_editor"><summary>更新说明</summary>
+            <details class="notes_editor"><summary>说明 / 通道</summary>
               <form method="post">
                 <input type="hidden" name="csrf" value="{{ csrf_token }}">
                 <input type="hidden" name="bid" value="{{ b.id }}">
                 <input type="hidden" name="action" value="notes">
-                <textarea name="notes" rows="3" maxlength="500" placeholder="填写这个版本的更新说明">{{ b.notes|default('') }}</textarea>
+                <select name="channel" title="版本通道">
+                  {% for key, label in channel_labels.items() %}
+                  <option value="{{ key }}" {% if b.channel|default('stable') == key %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+                <textarea name="changelog" rows="3" maxlength="1000" placeholder="变更日志，例如：新增云存档、修复启动崩溃">{{ b.changelog|default('') }}</textarea>
+                <textarea name="notes" rows="2" maxlength="500" placeholder="内部备注">{{ b.notes|default('') }}</textarea>
                 <button type="submit" class="btn_mini ghost">保存</button>
               </form>
             </details>

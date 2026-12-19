@@ -180,6 +180,8 @@ MEDIA_TYPES = {
 }
 ART_SLOT = {"main": "home", "header": "store", "capsule": "store", "vertical": "store", "tile": "store", "library": "library"}
 BUILD_EXTS = {".zip", ".7z", ".txt", ".json", ".bin", ".pak", ".exe", ".msi", ".bat", ".cmd"}
+# 发布通道：stable 稳定版 / beta 测试版 / lts 长期支持版，供客户端按通道筛选版本。
+CHANNEL_LABELS = {"stable": "稳定版", "beta": "测试版", "lts": "长期支持"}
 app.teardown_appcontext(close_db)
 
 CATEGORY_TILES = [("动作", 0), ("角色扮演", 280), ("策略", 210), ("模拟", 120), ("生存", 20),
@@ -4570,11 +4572,15 @@ def partner_app_builds(gid):
                              (bid, gid)).fetchone()
             if row is None:
                 abort(404)
+            # 判断是否为回退：目标版本 id 小于当前在用版本 id。
+            cur_row = current_build_row(db, gid)
+            is_rollback = bool(cur_row and cur_row["id"] > bid)
             db.execute("UPDATE builds SET branch='default', status='published' WHERE id=?", (bid,))
             db.execute("UPDATE games SET current_build_id=? WHERE id=?", (bid, gid))
             db.commit()
             _write_app_settings(gid)
-            flash("已把版本 {} 设为商店在用。".format(row["version"]), "success")
+            verb = "已回退到版本" if is_rollback else "已把版本"
+            flash("{} {} 设为商店在用，玩家下次启动或检查更新时会切换到此版本。".format(verb, row["version"]), "success")
             return redirect(url_for("partner_app_builds", gid=gid))
         if action == "rollout" and bid:
             row = db.execute("SELECT * FROM builds WHERE id=? AND game_id=?", (bid, gid)).fetchone()
@@ -4590,10 +4596,15 @@ def partner_app_builds(gid):
             if row is None:
                 abort(404)
             notes = (request.form.get("notes") or "").strip()[:500]
-            db.execute("UPDATE builds SET notes=? WHERE id=?", (notes, bid))
+            channel = request.form.get("channel") or "stable"
+            if channel not in ("stable", "beta", "lts"):
+                channel = "stable"
+            changelog = (request.form.get("changelog") or "").strip()[:1000]
+            db.execute("UPDATE builds SET notes=?, channel=?, changelog=? WHERE id=?",
+                       (notes, channel, changelog, bid))
             db.commit()
             _write_app_settings(gid)
-            flash("版本 {} 的更新说明已保存。".format(row["version"]), "success")
+            flash("版本 {} 的更新说明与通道已保存。".format(row["version"]), "success")
             return redirect(url_for("partner_app_builds", gid=gid))
         if action == "current-clear":
             db.execute("UPDATE games SET current_build_id=NULL WHERE id=?", (gid,))
@@ -4698,10 +4709,16 @@ def partner_app_builds(gid):
             rollout = 100
         rollout = min(100, max(1, rollout))
         upload_notes = (request.form.get("notes") or "").strip()[:500]
+        upload_channel = request.form.get("channel") or "stable"
+        if upload_channel not in ("stable", "beta", "lts"):
+            upload_channel = "stable"
+        # 变更说明：优先独立 changelog 字段，兼容旧的 notes 输入。
+        upload_changelog = (request.form.get("changelog") or upload_notes or "").strip()[:1000]
         cur = db.execute(
-            "INSERT INTO builds (game_id, version, branch, notes, status, filename, filesize, stored_name, install_method, installer_args, launch_exe, rollout_percent) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-            (gid, version, branch, upload_notes, status, filename, size, stored, method, installer_args, launch_exe, rollout))
+            "INSERT INTO builds (game_id, version, branch, notes, status, filename, filesize, stored_name, install_method, installer_args, launch_exe, rollout_percent, channel, changelog) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (gid, version, branch, upload_notes, status, filename, size, stored, method, installer_args, launch_exe, rollout,
+             upload_channel, upload_changelog))
         build_id = cur.lastrowid
         db.commit()
         _write_app_settings(gid)
@@ -4711,6 +4728,7 @@ def partner_app_builds(gid):
         return redirect(url_for("partner_app_builds", gid=gid))
     branch_filter = request.args.get("branch") or ""
     status_filter = request.args.get("status") or ""
+    channel_filter = request.args.get("channel") or ""
     where = ["game_id=?"]
     params = [gid]
     if branch_filter in ("default", "beta", "internal"):
@@ -4719,6 +4737,9 @@ def partner_app_builds(gid):
     if status_filter in ("published", "draft"):
         where.append("status=?")
         params.append(status_filter)
+    if channel_filter in ("stable", "beta", "lts"):
+        where.append("channel=?")
+        params.append(channel_filter)
     builds = db.execute(
         "SELECT * FROM builds WHERE {} ORDER BY id DESC".format(" AND ".join(where)), params).fetchall()
     all_builds = db.execute("SELECT * FROM builds WHERE game_id=? ORDER BY id DESC", (gid,)).fetchall()
@@ -4750,6 +4771,8 @@ def partner_app_builds(gid):
                            default_launch_exe=default_launch_exe,
                            current_build_id=(cur["id"] if cur else None),
                            branch_filter=branch_filter, status_filter=status_filter,
+                           channel_filter=channel_filter,
+                           channel_labels=CHANNEL_LABELS,
                            published_count=sum(1 for b in all_builds if b["status"] == "published"),
                            total_count=len(all_builds))
 
@@ -5133,7 +5156,14 @@ def yqzxwork_install(appid):
     db = get_db()
     game = db.execute("SELECT id, name FROM games WHERE id=?", (appid,)).fetchone()
     settings = ensure_sdk(db, appid)
-    build = current_build_for_user(db, appid, row["user_id"])
+    build = None
+    bid = request.args.get("bid", type=int)
+    if bid:
+        build = db.execute(
+            "SELECT * FROM builds WHERE id=? AND game_id=? AND status='published' AND stored_name!=''",
+            (bid, appid)).fetchone()
+    if build is None:
+        build = current_build_for_user(db, appid, row["user_id"])
     build_method = build["install_method"] if build is not None and "install_method" in build.keys() else settings["install_method"]
     build_installer_args = (build["installer_args"] if build is not None and "installer_args" in build.keys()
                             else (settings["installer_args"] if "installer_args" in settings.keys() else ""))
@@ -5160,7 +5190,7 @@ def yqzxwork_install(appid):
         "method": build_method,
         "installer_args": build_installer_args or "",
         "launch_exe": build_launch,
-        "download": url_for("yqzxwork_build", appid=appid),
+        "download": url_for("yqzxwork_build", appid=appid, bid=build["id"]),
     }, user_id=row["user_id"])
 
 
@@ -5173,7 +5203,16 @@ def yqzxwork_build(appid):
     row, err = _require_client(appid)
     if err:
         return err
-    build = current_build_for_user(get_db(), appid, row["user_id"])
+    db = get_db()
+    build = None
+    # 客户端回退/指定版本下载：bid 必须是本游戏已发布且有文件的版本。
+    bid = request.args.get("bid", type=int)
+    if bid:
+        build = db.execute(
+            "SELECT * FROM builds WHERE id=? AND game_id=? AND status='published' AND stored_name!=''",
+            (bid, appid)).fetchone()
+    if build is None:
+        build = current_build_for_user(db, appid, row["user_id"])
     if build is None:
         return jsonify(ok=False, error="还没有已发布的默认分支构建。"), 404
     return _send_build(build)
@@ -5688,6 +5727,50 @@ def client_content(appid):
     build = _published_build(get_db(), appid)
     if build is None:
         return jsonify(ok=False, error="还没有已发布的默认分支构建。"), 404
+    return _send_build(build)
+
+
+@app.route("/api/client/v1/apps/<int:appid>/builds")
+def client_app_builds(appid):
+    """客户端：返回该游戏可用版本时间线，供更新与回退选择。"""
+    user, err = _account_owns(appid)
+    if err:
+        return err
+    db = get_db()
+    cur = current_build_row(db, appid)
+    rows = db.execute(
+        "SELECT id, version, branch, channel, changelog, notes, status, filesize, rollout_percent, created_at "
+        "FROM builds WHERE game_id=? AND status='published' AND stored_name!='' ORDER BY id DESC",
+        (appid,)).fetchall()
+    builds = []
+    for b in rows:
+        builds.append({
+            "id": b["id"],
+            "version": b["version"],
+            "channel": b["channel"] if "channel" in b.keys() else "stable",
+            "branch": b["branch"],
+            "changelog": (b["changelog"] if "changelog" in b.keys() else "") or "",
+            "bytes": b["filesize"] or 0,
+            "created_at": b["created_at"],
+            "rollout": b["rollout_percent"] if "rollout_percent" in b.keys() else 100,
+            "is_current": bool(cur and cur["id"] == b["id"]),
+        })
+    return jsonify(ok=True, appid=appid, current_build_id=(cur["id"] if cur else None),
+                   channels=CHANNEL_LABELS, builds=builds)
+
+
+@app.route("/api/client/v1/apps/<int:appid>/builds/<int:bid>/download")
+def client_app_build_download(appid, bid):
+    """客户端：下载指定历史版本（用于回退）。仅允许已发布且属于该游戏的版本。"""
+    user, err = _account_owns(appid)
+    if err:
+        return err
+    db = get_db()
+    build = db.execute(
+        "SELECT * FROM builds WHERE id=? AND game_id=? AND status='published' AND stored_name!=''",
+        (bid, appid)).fetchone()
+    if build is None:
+        return jsonify(ok=False, error="该版本不存在或不可下载。"), 404
     return _send_build(build)
 
 

@@ -1068,3 +1068,24 @@ input[type="checkbox"] { accent-color: #fff; }
 .fin_status.s_paid, .fin_status.s_approved { background: #e8e8e8; color: #111; font-weight: 700; }
 .fin_status.s_pending { background: #4a4a4a; color: #fff; }
 .fin_status.s_rejected { background: #5a2a2a; color: #f0b0b0; }
+
+/* ---- 版本管理：通道标签 / 变更日志 / 回退 ---- */
+.version_title_row { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; }
+.version_changelog {
+  margin-top: 4px; max-width: 240px; color: #cfcfcf; font-size: 11px; line-height: 1.4;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  border-left: 2px solid #666; padding-left: 6px;
+}
+.tag_channel {
+  display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 7px;
+  border-radius: 999px; border: 1px solid #555; color: #ddd; margin-left: 4px;
+}
+.tag_channel.tpl-stable { background: #e8e8e8; color: #111; border-color: #e8e8e8; }
+.tag_channel.tpl-beta { background: #3a3a3a; color: #fff; }
+.tag_channel.tpl-lts { background: #2a2a2a; color: #b9d6ff; border-color: #5473a0; }
+.rollback_btn { border-color: #777 !important; }
+.notes_editor select {
+  width: 100%; background: var(--grad-input); color: var(--text-bright);
+  border: 1px solid var(--border-soft); border-radius: 8px; padding: 5px 8px;
+  font: inherit; font-size: 12px; margin-bottom: 6px;
+}
