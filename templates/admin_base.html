@@ -7,8 +7,8 @@
 <title>{% block title %}管理控制台 - Threstore{% endblock %}</title>
 <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='images/icon.ico') }}">
 <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/favicon-32.png') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}?v=5">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}?v=1">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}?v=6">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}?v=2">
 <!--[if IE]><link rel="stylesheet" href="{{ url_for('static', filename='css/admin.ie.css') }}?v=3"><![endif]-->
 {% block head %}{% endblock %}
 </head>
@@ -31,21 +31,37 @@
 </header>
 
 <div id="admin_layout">
+  {% set ep = request.endpoint %}
   <aside id="admin_sidebar">
     <nav>
-      <a href="{{ url_for('admin_dashboard') }}" class="{% if request.endpoint == 'admin_dashboard' %}active{% endif %}">仪表盘</a>
-      <a href="{{ url_for('admin_users') }}" class="{% if request.endpoint in ('admin_users', 'admin_user_action', 'admin_user_create', 'admin_user_points', 'admin_user_password') %}active{% endif %}">用户管理</a>
-      <a href="{{ url_for('admin_games') }}" class="{% if request.endpoint in ('admin_games', 'admin_game_action') %}active{% endif %}">游戏管理</a>
-      <a href="{{ url_for('admin_game_reviews') }}" class="{% if request.endpoint == 'admin_game_reviews' %}active{% endif %}">上架审核{% if admin_pending_games %}<span class="nav_badge">{{ admin_pending_games }}</span>{% endif %}</a>
-      <a href="{{ url_for('admin_developer_reviews') }}" class="{% if request.endpoint in ('admin_developer_reviews', 'admin_developer_action') %}active{% endif %}">开发者审核{% if admin_pending_developers %}<span class="nav_badge">{{ admin_pending_developers }}</span>{% endif %}</a>
-      <a href="{{ url_for('admin_reviews') }}" class="{% if request.endpoint in ('admin_reviews', 'admin_review_delete') %}active{% endif %}">评测审核</a>
-      <a href="{{ url_for('admin_orders') }}" class="{% if request.endpoint == 'admin_orders' %}active{% endif %}">订单</a>
-      <a href="{{ url_for('admin_topups') }}" class="{% if request.endpoint == 'admin_topups' %}active{% endif %}">充值记录</a>
-      <a href="{{ url_for('admin_payouts') }}" class="{% if request.endpoint in ('admin_payouts', 'admin_payout_action') %}active{% endif %}">提现审核{% if admin_pending_payouts %}<span class="nav_badge">{{ admin_pending_payouts }}</span>{% endif %}</a>
-      <a href="{{ url_for('admin_keys') }}" class="{% if request.endpoint in ('admin_keys', 'admin_keys_generate', 'admin_key_action') %}active{% endif %}">密钥审计</a>
-      <a href="{{ url_for('admin_notices') }}" class="{% if request.endpoint in ('admin_notices', 'admin_notice_create', 'admin_notice_action') %}active{% endif %}">站内通知</a>
-      <a href="{{ url_for('admin_shop_items') }}" class="{% if request.endpoint in ('admin_shop_items', 'admin_shop_item_action') %}active{% endif %}">点数商店{% if admin_pending_items %}<span class="nav_badge">{{ admin_pending_items }}</span>{% endif %}</a>
-      <a href="{{ url_for('admin_settings') }}" class="{% if request.endpoint == 'admin_settings' %}active{% endif %}">站点设置</a>
+      <details class="side_group" {% if ep == 'admin_dashboard' %}open{% endif %}>
+        <summary>概览</summary>
+        <a href="{{ url_for('admin_dashboard') }}" class="{% if ep == 'admin_dashboard' %}active{% endif %}">仪表盘</a>
+      </details>
+      <details class="side_group" {% if ep in ('admin_users', 'admin_user_action', 'admin_user_create', 'admin_user_points', 'admin_user_password', 'admin_developer_reviews', 'admin_developer_action', 'admin_reviews', 'admin_review_delete') %}open{% endif %}>
+        <summary>用户与社区</summary>
+        <a href="{{ url_for('admin_users') }}" class="{% if ep in ('admin_users', 'admin_user_action', 'admin_user_create', 'admin_user_points', 'admin_user_password') %}active{% endif %}">用户管理</a>
+        <a href="{{ url_for('admin_developer_reviews') }}" class="{% if ep in ('admin_developer_reviews', 'admin_developer_action') %}active{% endif %}">开发者审核{% if admin_pending_developers %}<span class="nav_badge">{{ admin_pending_developers }}</span>{% endif %}</a>
+        <a href="{{ url_for('admin_reviews') }}" class="{% if ep in ('admin_reviews', 'admin_review_delete') %}active{% endif %}">评测审核</a>
+      </details>
+      <details class="side_group" {% if ep in ('admin_games', 'admin_game_action', 'admin_game_reviews', 'admin_shop_items', 'admin_shop_item_action', 'admin_keys', 'admin_keys_generate', 'admin_key_action') %}open{% endif %}>
+        <summary>内容与商店</summary>
+        <a href="{{ url_for('admin_games') }}" class="{% if ep in ('admin_games', 'admin_game_action') %}active{% endif %}">游戏管理</a>
+        <a href="{{ url_for('admin_game_reviews') }}" class="{% if ep == 'admin_game_reviews' %}active{% endif %}">上架审核{% if admin_pending_games %}<span class="nav_badge">{{ admin_pending_games }}</span>{% endif %}</a>
+        <a href="{{ url_for('admin_shop_items') }}" class="{% if ep in ('admin_shop_items', 'admin_shop_item_action') %}active{% endif %}">点数商店{% if admin_pending_items %}<span class="nav_badge">{{ admin_pending_items }}</span>{% endif %}</a>
+        <a href="{{ url_for('admin_keys') }}" class="{% if ep in ('admin_keys', 'admin_keys_generate', 'admin_key_action') %}active{% endif %}">密钥审计</a>
+      </details>
+      <details class="side_group" {% if ep in ('admin_orders', 'admin_topups', 'admin_payouts', 'admin_payout_action') %}open{% endif %}>
+        <summary>交易</summary>
+        <a href="{{ url_for('admin_orders') }}" class="{% if ep == 'admin_orders' %}active{% endif %}">订单</a>
+        <a href="{{ url_for('admin_topups') }}" class="{% if ep == 'admin_topups' %}active{% endif %}">充值记录</a>
+        <a href="{{ url_for('admin_payouts') }}" class="{% if ep in ('admin_payouts', 'admin_payout_action') %}active{% endif %}">提现审核{% if admin_pending_payouts %}<span class="nav_badge">{{ admin_pending_payouts }}</span>{% endif %}</a>
+      </details>
+      <details class="side_group" {% if ep in ('admin_notices', 'admin_notice_create', 'admin_notice_action', 'admin_settings') %}open{% endif %}>
+        <summary>系统</summary>
+        <a href="{{ url_for('admin_notices') }}" class="{% if ep in ('admin_notices', 'admin_notice_create', 'admin_notice_action') %}active{% endif %}">站内通知</a>
+        <a href="{{ url_for('admin_settings') }}" class="{% if ep == 'admin_settings' %}active{% endif %}">站点设置</a>
+      </details>
     </nav>
   </aside>
 

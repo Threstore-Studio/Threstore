@@ -1,3 +1,4 @@
+{% set ep = request.endpoint %}
 <aside class="app_sidebar">
   <div class="app_sidebar_head">
     <div class="app_sidebar_name">{{ game.name }}</div>
@@ -6,19 +7,28 @@
     </div>
   </div>
   <nav class="app_sidebar_nav">
-    <a href="{{ url_for('partner_app_overview', gid=game.id) }}" class="{% if request.endpoint == 'partner_app_overview' %}active{% endif %}">概览</a>
-    <a href="{{ url_for('partner_app_store', gid=game.id) }}" class="{% if request.endpoint in ('partner_app_store', 'partner_app_logo', 'partner_app_media') %}active{% endif %}">商店页面</a>
-    <a href="{{ url_for('partner_app_analytics', gid=game.id) }}" class="{% if request.endpoint == 'partner_app_analytics' %}active{% endif %}">数据看板</a>
-    <a href="{{ url_for('partner_app_reviews', gid=game.id) }}" class="{% if request.endpoint == 'partner_app_reviews' %}active{% endif %}">评测与反馈</a>
-    <a href="{{ url_for('partner_app_promotion', gid=game.id) }}" class="{% if request.endpoint == 'partner_app_promotion' %}active{% endif %}">推广</a>
-    <a href="{{ url_for('partner_app_announcements', gid=game.id) }}" class="{% if request.endpoint == 'partner_app_announcements' %}active{% endif %}">公告运营</a>
-    <a href="{{ url_for('partner_app_reports', gid=game.id) }}" class="{% if request.endpoint == 'partner_app_reports' %}active{% endif %}">销售报告</a>
-    <a href="{{ url_for('partner_app_builds', gid=game.id) }}" class="{% if request.endpoint in ('partner_app_builds', 'partner_build_download', 'partner_app_settings') %}active{% endif %}">版本管理</a>
-    <a href="{{ url_for('partner_app_sdk', gid=game.id) }}" class="{% if request.endpoint == 'partner_app_sdk' %}active{% endif %}">Threstore SDK</a>
-    <a href="{{ url_for('partner_app_achievements', gid=game.id) }}" class="{% if request.endpoint == 'partner_app_achievements' %}active{% endif %}">成就管理</a>
-    {% if game.owner_id == g.user['id'] %}
-    <a href="{{ url_for('partner_app_share', gid=game.id) }}" class="{% if request.endpoint == 'partner_app_share' %}active{% endif %}">应用共享</a>
-    {% endif %}
+    <details class="side_group" {% if ep in ('partner_app_overview', 'partner_app_analytics', 'partner_app_reports') %}open{% endif %}>
+      <summary>概览</summary>
+      <a href="{{ url_for('partner_app_overview', gid=game.id) }}" class="{% if ep == 'partner_app_overview' %}active{% endif %}">概览</a>
+      <a href="{{ url_for('partner_app_analytics', gid=game.id) }}" class="{% if ep == 'partner_app_analytics' %}active{% endif %}">数据看板</a>
+      <a href="{{ url_for('partner_app_reports', gid=game.id) }}" class="{% if ep == 'partner_app_reports' %}active{% endif %}">销售报告</a>
+    </details>
+    <details class="side_group" {% if ep in ('partner_app_store', 'partner_app_logo', 'partner_app_media', 'partner_app_promotion', 'partner_app_announcements', 'partner_app_reviews') %}open{% endif %}>
+      <summary>商店与运营</summary>
+      <a href="{{ url_for('partner_app_store', gid=game.id) }}" class="{% if ep in ('partner_app_store', 'partner_app_logo', 'partner_app_media') %}active{% endif %}">商店页面</a>
+      <a href="{{ url_for('partner_app_promotion', gid=game.id) }}" class="{% if ep == 'partner_app_promotion' %}active{% endif %}">推广</a>
+      <a href="{{ url_for('partner_app_announcements', gid=game.id) }}" class="{% if ep == 'partner_app_announcements' %}active{% endif %}">公告运营</a>
+      <a href="{{ url_for('partner_app_reviews', gid=game.id) }}" class="{% if ep == 'partner_app_reviews' %}active{% endif %}">评测与反馈</a>
+    </details>
+    <details class="side_group" {% if ep in ('partner_app_builds', 'partner_build_download', 'partner_app_settings', 'partner_app_sdk', 'partner_app_achievements', 'partner_app_share') %}open{% endif %}>
+      <summary>开发与内容</summary>
+      <a href="{{ url_for('partner_app_builds', gid=game.id) }}" class="{% if ep in ('partner_app_builds', 'partner_build_download', 'partner_app_settings') %}active{% endif %}">版本管理</a>
+      <a href="{{ url_for('partner_app_sdk', gid=game.id) }}" class="{% if ep == 'partner_app_sdk' %}active{% endif %}">Threstore SDK</a>
+      <a href="{{ url_for('partner_app_achievements', gid=game.id) }}" class="{% if ep == 'partner_app_achievements' %}active{% endif %}">成就管理</a>
+      {% if game.owner_id == g.user['id'] %}
+      <a href="{{ url_for('partner_app_share', gid=game.id) }}" class="{% if ep == 'partner_app_share' %}active{% endif %}">应用共享</a>
+      {% endif %}
+    </details>
   </nav>
   <div class="app_sidebar_foot">
     <a href="{{ url_for('game_page', gid=game.id) }}" target="_blank">在商店中查看 ↗</a>

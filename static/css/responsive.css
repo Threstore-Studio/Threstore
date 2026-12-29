@@ -27,7 +27,7 @@ input, select, textarea, button { max-width: 100%; }
   .lib_shelf { width: 250px; }
   .chat_friends { width: 250px; }
 
-  #admin_layout { padding: 16px; }
+  #admin_layout { padding: 32px 24px 72px; }
   .admin_header_inner, .partner_header_inner { gap: 16px; padding: 0 14px; }
 
   .cluster_main img { height: 320px; }
