@@ -1,0 +1,390 @@
+/* ============================================================
+   主页极简留白风：去分割线与边框 / 大留白 / 核心大数字 / 折叠分组
+   仅作用于 body.home，不影响其它页面
+   ============================================================ */
+body.home {
+  background: #0a0a0a;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---- 顶栏与导航：去横线，加留白 ---- */
+body.home #global_header {
+  background: #0a0a0a;
+  height: auto;
+  border: 0;
+}
+body.home #global_header .content {
+  max-width: 1320px;
+  padding: 28px 40px 18px;
+  gap: 40px;
+}
+body.home .supernav { gap: 28px; }
+body.home .supernav a { font-size: 14px; }
+body.home #store_nav_area {
+  background: #0a0a0a;
+  border: 0;
+  padding-bottom: 0;
+}
+body.home .store_nav {
+  max-width: 1320px;
+  padding: 4px 40px 0;
+  gap: 18px;
+  height: 52px;
+}
+body.home .store_nav .tab { font-size: 13px; padding: 0; color: #777; }
+body.home .store_nav .tab:hover,
+body.home .store_nav .tab.active { color: #fff; }
+
+/* ---- 页面容器 ---- */
+body.home #page {
+  max-width: 1320px;
+  padding: 48px 40px 96px;
+}
+body.home .home_page_content {
+  display: flex;
+  flex-direction: column;
+  gap: 84px;
+}
+
+/* ---- 四个核心大数字 ---- */
+body.home .home_numbers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 32px;
+  padding: 8px 0 0;
+}
+body.home .home_number {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+body.home .hn_label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .18em;
+  color: #6e6e6e;
+}
+body.home .hn_value {
+  font-size: 60px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -.04em;
+  color: #fff;
+}
+
+/* ---- 标题与小字清理 ---- */
+body.home .home_title,
+body.home .home_group > summary {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  color: #fff;
+  margin: 0;
+}
+body.home .home_title .badge,
+body.home .home_title .subtitle,
+body.home .home_section .badge,
+body.home .subtitle,
+body.home .reason_sub,
+body.home .screenshots,
+body.home .tags,
+body.home .platforms,
+body.home .fd_blurb,
+body.home .fd_timer,
+body.home .special_label,
+body.home .event_banner,
+body.home .discovery_queue_promo,
+body.home .friends_live { display: none !important; }
+body.home .home_title_row { margin-bottom: 28px; }
+body.home .btn_small {
+  background: transparent;
+  border: 0;
+  color: #6e6e6e;
+  font-size: 13px;
+  padding: 0;
+}
+body.home .btn_small:hover { color: #fff; }
+
+/* ---- 主视觉：大图 + 大标题 + 大价格 ---- */
+body.home .carousel_viewport { border-radius: 0; }
+body.home .main_cluster .cluster_main img {
+  height: 480px;
+  border-radius: 20px;
+  filter: saturate(.1) contrast(1.05);
+}
+body.home .cluster_info {
+  position: static;
+  padding: 28px 4px 0;
+  background: transparent;
+  gap: 14px;
+  display: flex;
+  flex-direction: column;
+}
+body.home .cluster_info .app_name {
+  font-size: 38px;
+  font-weight: 900;
+  letter-spacing: -.03em;
+  color: #fff;
+}
+body.home .cluster_bottom { margin-top: 0; }
+body.home .carousel .arrow {
+  background: rgba(10, 10, 10, .6);
+  border: 0;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  font-size: 28px;
+  color: #fff;
+}
+body.home .carousel_dots { margin-top: 20px; }
+body.home .carousel_dots span { border: 0; background: #333; }
+body.home .carousel_dots span.active { background: #fff; }
+
+/* ---- 价格：去原价小字与白底折扣块，只留核心数字 ---- */
+body.home .price_block { min-height: 0; gap: 10px; }
+body.home .price_block .orig,
+body.home .price_block .base,
+body.home .price_block .pct { display: none !important; }
+body.home .price_block .discount {
+  background: transparent;
+  color: #fff;
+  padding: 0;
+  border-radius: 0;
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: -.02em;
+}
+body.home .price_block .final {
+  font-size: 17px;
+  font-weight: 700;
+  color: #e8e8e8;
+}
+body.home .price_block.soon .final { color: #6e6e6e; }
+
+/* ---- 热销榜：大数字排名 + 三列对齐卡片 ---- */
+body.home .top_sell_row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 40px 28px;
+}
+body.home .top_sell_card {
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  overflow: visible;
+}
+body.home .top_sell_card:hover { transform: none; }
+body.home .ts_rank {
+  position: static;
+  font-size: 44px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -.04em;
+  color: #fff;
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+  margin-bottom: 14px;
+}
+body.home .top_sell_card img {
+  width: 100%;
+  aspect-ratio: 46/18;
+  border-radius: 14px;
+  filter: saturate(.1) contrast(1.05);
+  transition: filter .2s ease;
+}
+body.home .top_sell_card:hover img { filter: saturate(.1) contrast(1.2) brightness(1.1); }
+body.home .ts_name {
+  padding: 16px 0 8px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #fff;
+}
+body.home .top_sell_card .price_block { padding: 0; justify-content: flex-start; }
+
+/* ---- 折叠分组：无框无横线，大留白 ---- */
+body.home .home_groups { display: flex; flex-direction: column; }
+body.home .home_group {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+}
+body.home .home_group > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 36px 0;
+  user-select: none;
+}
+body.home .home_group > summary::-webkit-details-marker { display: none; }
+body.home .home_group > summary::after {
+  content: "";
+  width: 14px;
+  height: 14px;
+  flex: none;
+  background:
+    linear-gradient(#fff, #fff) center / 14px 1.5px no-repeat,
+    linear-gradient(#fff, #fff) center / 1.5px 14px no-repeat;
+  opacity: .55;
+  transition: opacity .18s ease;
+}
+body.home .home_group[open] > summary::after {
+  background: linear-gradient(#fff, #fff) center / 14px 1.5px no-repeat;
+}
+body.home .home_group > summary:hover::after { opacity: 1; }
+body.home .home_group[open] > summary { padding-bottom: 28px; }
+body.home .home_group > .grid3,
+body.home .home_group > .points_home_grid,
+body.home .home_group > .flash_deal_row,
+body.home .home_group > .group_links {
+  padding-bottom: 28px;
+}
+body.home .home_group_sub {
+  font-size: 16px;
+  font-weight: 700;
+  color: #9a9a9a;
+  margin: 20px 0 20px;
+}
+body.home .grid3,
+body.home .flash_deal_row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 36px 28px;
+}
+
+/* ---- 卡片：去框，统一图片圆角与对齐 ---- */
+body.home .capsule,
+body.home .special_capsule,
+body.home .flash_deal_card,
+body.home .point_card {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+body.home .capsule:hover { transform: none; box-shadow: none; }
+body.home .capsule > img,
+body.home .special_capsule img,
+body.home .flash_deal_card > img {
+  width: 100%;
+  height: 180px;
+  border-radius: 14px;
+  object-fit: cover;
+  filter: saturate(.1) contrast(1.05);
+  display: block;
+}
+body.home .capsule .capsule_price,
+body.home .special_bottom { padding: 14px 0 0; }
+body.home .flash_deal_card { display: flex; flex-direction: column; }
+body.home .fd_body { padding: 16px 0 0; display: flex; flex-direction: column; gap: 8px; }
+body.home .fd_game { font-size: 18px; font-weight: 700; color: #fff; }
+body.home .fd_discount {
+  background: transparent;
+  color: #fff;
+  padding: 0;
+  border-radius: 0;
+  font-size: 36px;
+  font-weight: 900;
+  letter-spacing: -.03em;
+  line-height: 1;
+}
+body.home .points_home_grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 28px;
+}
+body.home .point_card img {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  background: #161616;
+}
+body.home .point_card_body { padding: 14px 0 0; gap: 6px; }
+body.home .point_card_name { font-size: 15px; color: #fff; }
+body.home .point_card_cost { font-size: 20px; font-weight: 800; color: #fff; }
+body.home .category_tile {
+  height: 150px;
+  border-radius: 14px;
+  filter: grayscale(1) contrast(1.05);
+}
+body.home .group_links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 36px;
+}
+body.home .group_links a {
+  font-size: 17px;
+  color: #cfcfcf;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+body.home .group_links a:hover { color: #fff; }
+
+/* ---- 页脚：去横线，留白 ---- */
+body.home #footer {
+  background: #0a0a0a;
+  border-top: 0;
+  margin-top: 48px;
+}
+body.home .footer_content { max-width: 1320px; padding: 32px 40px 64px; }
+body.home .footer_top { gap: 48px; }
+body.home .footer_links { gap: 48px; }
+
+/* ---- 通知弹窗去硬边 ---- */
+body.home .site_notice_box {
+  background: #141414;
+  border: 0;
+  border-radius: 18px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .8);
+}
+body.home .site_notice_box header { border: 0; }
+body.home .site_notice_box .site_notice_footer { border: 0; }
+
+/* ---- 响应式 ---- */
+@media (max-width: 960px) {
+  body.home #global_header .content,
+  body.home .store_nav,
+  body.home #page,
+  body.home .footer_content { padding-left: 24px; padding-right: 24px; }
+  body.home .home_numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
+  body.home .hn_value { font-size: 48px; }
+  body.home .main_cluster .cluster_main img { height: 360px; }
+  body.home .top_sell_row,
+  body.home .grid3,
+  body.home .flash_deal_row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 20px; }
+  body.home .points_home_grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  body.home #global_header .content { padding: 20px 20px 12px; gap: 16px; flex-wrap: wrap; }
+  body.home .store_nav { padding: 4px 20px 0; gap: 14px; overflow-x: auto; }
+  body.home #page { padding: 36px 20px 72px; }
+  body.home .home_page_content { gap: 64px; }
+  body.home .home_numbers { gap: 20px; }
+  body.home .hn_value { font-size: 40px; }
+  body.home .home_title,
+  body.home .home_group > summary { font-size: 24px; }
+  body.home .main_cluster .cluster_main img { height: 260px; border-radius: 14px; }
+  body.home .cluster_info .app_name { font-size: 28px; }
+  body.home .top_sell_row,
+  body.home .grid3,
+  body.home .flash_deal_row { grid-template-columns: 1fr; gap: 32px; }
+  body.home .ts_rank { font-size: 36px; margin-bottom: 10px; }
+  body.home .footer_top { flex-direction: column; gap: 28px; }
+  body.home .footer_links { flex-wrap: wrap; gap: 24px 32px; }
+}
+
+/* 折叠分组卡片价格统一左对齐，与热销榜保持一致 */
+body.home .capsule .price_block,
+body.home .special_bottom .price_block { justify-content: flex-start; }

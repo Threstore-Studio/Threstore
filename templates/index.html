@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "macros.html" import price_block, capsule, hover_card, os_icons with context %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/home-minimal.css') }}?v=1">{% endblock %}
 {% block body_class %}store home{% endblock %}
 {% block content %}
 {% if not has_games %}
@@ -13,29 +14,17 @@
 <div class="home_page_content">
 {% set show = active_home_sections() %}
 
-  {# ---------------- 好友在玩（社交） ---------------- #}
-  {% if friends_playing %}
-  <section class="home_section friends_live">
-    <div class="home_title_row"><h2 class="home_title">好友动态</h2><a class="btn_small" href="{{ url_for('friends_page') }}">查看好友</a></div>
-    <div class="friends_live_row">
-      {% for a in friends_playing %}
-      <a class="friend_live_card" href="{{ url_for('game_page', gid=a.appid) if a.appid else url_for('profile', username=a.username) }}">
-        <img class="fl_avatar" src="{{ url_for('avatar', uid=a.user_id) }}" alt="">
-        <div class="fl_body">
-          <strong>{{ a.nickname }}</strong>
-          <span>{{ a.text }}</span>
-          {% if a.game_name %}<em>▶ {{ a.game_name }}</em>{% endif %}
-        </div>
-      </a>
-      {% endfor %}
-    </div>
+  {# ---------------- 核心大数字 ---------------- #}
+  <section class="home_numbers" aria-label="站点概览">
+    <div class="home_number"><span class="hn_label">作品</span><strong class="hn_value">{{ '{:,}'.format(home_stats.games) }}</strong></div>
+    <div class="home_number"><span class="hn_label">免费</span><strong class="hn_value">{{ '{:,}'.format(home_stats.free) }}</strong></div>
+    <div class="home_number"><span class="hn_label">优惠</span><strong class="hn_value">{{ '{:,}'.format(home_stats.deals) }}</strong></div>
+    <div class="home_number"><span class="hn_label">玩家</span><strong class="hn_value">{{ '{:,}'.format(home_stats.players) }}</strong></div>
   </section>
-  {% endif %}
 
   {# ---------------- 精选和推荐 ---------------- #}
-  {% if 'featured' in show %}
+  {% if 'featured' in show and featured %}
   <section class="home_section">
-    <h2 class="home_title">精选和推荐</h2>
     <div class="carousel main_cluster" data-autoplay="6000">
       <button class="arrow left" type="button" aria-label="上一个">‹</button>
       <div class="carousel_viewport"><div class="carousel_track">
@@ -45,15 +34,7 @@
             <div class="cluster_main"><img src="{{ url_for('game_art', gid=gm.id, kind='main') }}" alt="{{ gm.name }}" data-main></div>
             <div class="cluster_info">
               <div class="app_name">{{ gm.name }}</div>
-              <div class="screenshots">
-                {% for n in range(1,5) %}<div class="screenshot"><img src="{{ url_for('game_art', gid=gm.id, kind='shot', n=n) }}" alt="" data-swap="{{ url_for('game_art', gid=gm.id, kind='shot', n=n) }}"></div>{% endfor %}
-              </div>
-              <div class="reason">
-                <div class="reason_main">现已推出</div>
-                <div class="reason_sub"><span class="review_{{ gm.review_class }}">{{ gm.review_text }}</span>{% if gm.review_total >= 10 %} ({{ '{:,}'.format(gm.review_total) }} 篇评测){% endif %}</div>
-                <div class="tags">{% for t in gm.tags_list[:4] %}<span>{{ t }}</span>{% endfor %}</div>
-              </div>
-              <div class="cluster_bottom">{{ os_icons(gm) }}{{ price_block(gm) }}</div>
+              <div class="cluster_bottom">{{ price_block(gm) }}</div>
             </div>
           </a>
         </div>
@@ -65,21 +46,14 @@
   </section>
   {% endif %}
 
-  {% if 'recommended' in show and recommended %}
-  <section class="home_section" id="recommended">
-    <h2 class="home_title">根据您玩过的游戏推荐</h2>
-    <div class="grid4">{% for gm in recommended %}{{ capsule(gm) }}{% endfor %}</div>
-  </section>
-  {% endif %}
-
   {# ---------------- 热销榜 ---------------- #}
   {% if top_sellers %}
   <section class="home_section top_sellers">
-    <div class="home_title_row"><h2 class="home_title">热销榜 <span class="badge">TOP 10</span></h2><a class="btn_small" href="{{ url_for('search', sort='relevance') }}">全部</a></div>
+    <div class="home_title_row"><h2 class="home_title">热销</h2><a class="btn_small" href="{{ url_for('search', sort='relevance') }}">全部</a></div>
     <div class="top_sell_row">
-      {% for gm in top_sellers[:10] %}
+      {% for gm in top_sellers[:6] %}
       <a class="top_sell_card" href="{{ url_for('game_page', gid=gm.id) }}">
-        <span class="ts_rank">{{ loop.index }}</span>
+        <span class="ts_rank">{{ '%02d'|format(loop.index) }}</span>
         <img src="{{ url_for('game_art', gid=gm.id, kind='capsule') }}" alt="{{ gm.name }}" loading="lazy">
         <span class="ts_name">{{ gm.name }}</span>
         {{ price_block(gm) }}
@@ -89,212 +63,107 @@
   </section>
   {% endif %}
 
-  {# ---------------- 活动横幅 ---------------- #}
-  {% if 'event_banner' in show %}
-  <a class="event_banner" href="{{ url_for('points_shop') }}">
-    <div class="event_title">Threstore 点数季</div>
-    <div class="event_sub">游戏和软件免费获取，点数只用来兑换个人资料背景、边框和表情</div>
-  </a>
-  {% endif %}
+  {# ---------------- 折叠分组：全部内容收拢 ---------------- #}
+  <div class="home_groups">
+    {% if 'recommended' in show and recommended %}
+    <details class="home_group">
+      <summary>为你推荐</summary>
+      <div class="grid3">{% for gm in recommended %}{{ capsule(gm) }}{% endfor %}</div>
+    </details>
+    {% endif %}
 
-  {# ---------------- 限时促销倒计时 ---------------- #}
-  {% if active_promos %}
-  <section class="home_section flash_deals">
-    <div class="home_title_row"><h2 class="home_title">限时优惠 <span class="badge">倒计时</span></h2></div>
-    <div class="flash_deal_row">
-      {% for p in active_promos %}
-      <a class="flash_deal_card" href="{{ url_for('game_page', gid=p.game_id) }}">
-        <img src="{{ url_for('game_art', gid=p.game_id, kind='header') }}" alt="{{ p.gname }}" loading="lazy">
-        <div class="fd_body">
-          <div class="fd_title">{{ p.title }}</div>
-          <div class="fd_game">{{ p.gname }}</div>
-          {% if p.blurb %}<div class="fd_blurb">{{ p.blurb }}</div>{% endif %}
-          <div class="fd_meta">
-            {% if p.discount %}<span class="fd_discount">-{{ p.discount }}%</span>{% endif %}
-            <span class="fd_timer">⏱ 剩余 {{ p.days_left }} 天</span>
+    {% if active_promos %}
+    <details class="home_group">
+      <summary>限时优惠</summary>
+      <div class="flash_deal_row">
+        {% for p in active_promos %}
+        <a class="flash_deal_card" href="{{ url_for('game_page', gid=p.game_id) }}">
+          <img src="{{ url_for('game_art', gid=p.game_id, kind='header') }}" alt="{{ p.gname }}" loading="lazy">
+          <div class="fd_body">
+            <div class="fd_game">{{ p.gname }}</div>
+            {% if p.discount %}<div class="fd_discount">-{{ p.discount }}%</div>{% endif %}
           </div>
-        </div>
-      </a>
-      {% endfor %}
-    </div>
-  </section>
-  {% endif %}
-
-  {% if promos %}
-  <section class="home_section">
-    <h2 class="home_title">正在推广</h2>
-    <div class="promo_list">
-      {% for p in promos %}
-      <a class="promo_card" href="{{ url_for('game_page', gid=p.game_id) }}">
-        <div class="promo_title">{{ p.title }}</div>
-        <div class="promo_game">{{ p.gname }}{% if p.discount %} · -{{ p.discount }}%{% endif %}</div>
-        <div class="promo_blurb">{{ p.blurb }}</div>
-      </a>
-      {% endfor %}
-    </div>
-  </section>
-  {% endif %}
-
-  {% if 'points_home' in show %}
-  <section class="home_section" id="points_home">
-    <div class="home_title_row"><h2 class="home_title">点数商店</h2><a class="btn_small" href="{{ url_for('points_shop') }}">查看全部</a></div>
-    <div class="points_home_grid">
-      {% for item in point_picks %}
-      <a class="point_card" href="{{ url_for('points_shop', category=item.category) }}">
-        <img src="{{ item.image_url }}" alt="{{ item.name }}">
-        <div class="point_card_body">
-          <div class="point_card_name">{{ item.name }}</div>
-          <div class="point_card_cost">{{ '{:,}'.format(item.cost) }} 点</div>
-        </div>
-      </a>
-      {% endfor %}
-    </div>
-  </section>
-  {% endif %}
-
-  {# ---------------- 折扣与活动 ---------------- #}
-  {% if 'specials' in show %}
-  <section class="home_section" id="specials">
-    <div class="home_title_row"><h2 class="home_title">折扣与活动</h2><a class="btn_small" href="{{ url_for('search', specials=1) }}">查看更多</a></div>
-    <div class="carousel specials_carousel">
-      <button class="arrow left" type="button">‹</button>
-      <div class="carousel_viewport"><div class="carousel_track">
-        {% for page in special_pages %}
-        <div class="carousel_page"><div class="specials_grid">
-          {% for gm in page %}
-          <a class="special_capsule" href="{{ url_for('game_page', gid=gm.id) }}" data-hover="{{ gm.id }}">
-            <div class="special_label">{{ '今日特惠' if loop.index is odd else '周间特惠' }}</div>
-            <img src="{{ url_for('game_art', gid=gm.id, kind='header') }}" alt="{{ gm.name }}" loading="lazy">
-            <div class="special_bottom">{{ price_block(gm) }}</div>
-          </a>
-          {% endfor %}
-        </div></div>
+        </a>
         {% endfor %}
-      </div></div>
-      <button class="arrow right" type="button">›</button>
-      <div class="carousel_dots">{% for p in special_pages %}<span></span>{% endfor %}</div>
-    </div>
-  </section>
-  {% endif %}
+      </div>
+    </details>
+    {% endif %}
 
-  {% if not g.user %}
-  <div class="discovery_queue_promo">
-    <h3>浏览您的探索队列</h3>
-    <p>登录以探索热销游戏、新游戏和推荐游戏。</p>
-    <a class="btn_blue" href="{{ url_for('login') }}">登录</a>
+    {% if 'new' in show and new_pages %}
+    <details class="home_group">
+      <summary>最热新品</summary>
+      {% for page in new_pages %}
+      <div class="grid3">{% for gm in page %}{{ capsule(gm) }}{% endfor %}</div>
+      {% endfor %}
+    </details>
+    {% endif %}
+
+    {% if 'tags' in show %}
+    <details class="home_group">
+      <summary>标签精选</summary>
+      {% for tag, games in tag_sections %}
+      <div class="home_group_sub">{{ tag }}</div>
+      <div class="grid3">{% for gm in games %}{{ capsule(gm) }}{% endfor %}</div>
+      {% endfor %}
+    </details>
+    {% endif %}
+
+    {% if 'points_home' in show and point_picks %}
+    <details class="home_group">
+      <summary>点数商店</summary>
+      <div class="points_home_grid">
+        {% for item in point_picks %}
+        <a class="point_card" href="{{ url_for('points_shop', category=item.category) }}">
+          <img src="{{ item.image_url }}" alt="{{ item.name }}">
+          <div class="point_card_body">
+            <div class="point_card_name">{{ item.name }}</div>
+            <div class="point_card_cost">{{ '{:,}'.format(item.cost) }} 点</div>
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+    </details>
+    {% endif %}
+
+    {% if 'categories' in show %}
+    <details class="home_group">
+      <summary>按类别浏览</summary>
+      {% for page in category_pages %}
+      <div class="grid3">
+        {% for name, hue in page %}
+        <a class="category_tile" href="{{ url_for('search', tags=name) }}" style="background-image:url('{{ url_for('tag_art', hue=hue) }}')"><span>{{ name }}</span></a>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </details>
+    {% endif %}
+
+    {% if 'software' in show and software_pages %}
+    <details class="home_group">
+      <summary>软件</summary>
+      {% for page in software_pages %}
+      <div class="grid3">{% for gm in page %}{{ capsule(gm) }}{% endfor %}</div>
+      {% endfor %}
+    </details>
+    {% endif %}
+
+    <details class="home_group">
+      <summary>全部作品</summary>
+      <div class="group_links">
+        <a href="{{ url_for('search', sort='relevance') }}">热销商品</a>
+        <a href="{{ url_for('search', sort='released') }}">新品</a>
+        <a href="{{ url_for('search', specials=1) }}">特别优惠</a>
+        <a href="{{ url_for('search', kind='game') }}">游戏</a>
+        <a href="{{ url_for('search', kind='software') }}">软件</a>
+        <a href="{{ url_for('search', sort='reviews') }}">好评游戏</a>
+      </div>
+    </details>
   </div>
-  {% endif %}
-
-  {# ---------------- 标签分区 ---------------- #}
-  {% if 'tags' in show %}
-  <section class="home_section tag_sections">
-    {% for tag, games in tag_sections %}
-    <div class="tag_section">
-      <h2 class="home_title">{{ tag }} 游戏<span class="subtitle">精选标签</span></h2>
-      <div class="tag_grid">{% for gm in games %}{{ capsule(gm) }}{% endfor %}</div>
-      <div class="right"><a class="btn_small" href="{{ url_for('search', tags=tag) }}">查看更多</a></div>
-    </div>
-    {% endfor %}
-  </section>
-  {% endif %}
-
-  {# ---------------- 最热新品 ---------------- #}
-  {% if 'new' in show %}
-  <section class="home_section">
-    <div class="home_title_row"><h2 class="home_title">最热新品榜单 <span class="badge">{{ now_month if now_month else '本月' }}</span></h2><a class="btn_small" href="{{ url_for('search', sort='released') }}">查看更多</a></div>
-    <div class="carousel newrel_carousel">
-      <button class="arrow left" type="button">‹</button>
-      <div class="carousel_viewport"><div class="carousel_track">
-        {% for page in new_pages %}<div class="carousel_page"><div class="grid4">{% for gm in page %}{{ capsule(gm, 'vertical') }}{% endfor %}</div></div>{% endfor %}
-      </div></div>
-      <button class="arrow right" type="button">›</button>
-      <div class="carousel_dots">{% for p in new_pages %}<span></span>{% endfor %}</div>
-    </div>
-  </section>
-  {% endif %}
-
-  {# ---------------- 标签页列表 + 悬停预览 ---------------- #}
-  {% if 'tabs' in show %}
-  <section class="home_section" id="home_tabs">
-    <div class="tabs_header">
-      {% for key, label, items in tabs %}<button type="button" class="home_tab {% if loop.first %}active{% endif %}" data-tab="{{ key }}">{{ label }}</button>{% endfor %}
-    </div>
-    <div class="tabs_body">
-      <div class="tab_lists">
-        {% for key, label, items in tabs %}
-        <div class="tab_content {% if loop.first %}active{% endif %}" id="tab_{{ key }}">
-          {% for gm in items %}
-          <a class="tab_item" href="{{ url_for('game_page', gid=gm.id) }}" data-preview="{{ gm.id }}">
-            <img class="tab_item_cap" src="{{ url_for('game_art', gid=gm.id, kind='capsule') }}" alt="" loading="lazy">
-            <div class="tab_item_content">
-              <div class="tab_item_name">{{ gm.name }}</div>
-              <div class="tab_item_details">{{ os_icons(gm) }}<span class="tab_item_tags">{{ gm.tags_list|join(', ') }}</span></div>
-              <div class="tab_item_date">{{ '发行日期：' if not gm.coming_soon else '预计发行：' }}{{ gm.release_text }}</div>
-            </div>
-            <div class="tab_item_price">{{ price_block(gm) }}</div>
-            <div class="preview_data" hidden data-name="{{ gm.name }}" data-review="{{ gm.review_text }}" data-review-class="{{ gm.review_class }}" data-total="{{ gm.review_total }}" data-tags="{{ gm.tags_list|join(',') }}" data-shots="{% for n in range(1,5) %}{{ url_for('game_art', gid=gm.id, kind='shot', n=n) }}{% if not loop.last %},{% endif %}{% endfor %}"></div>
-          </a>
-          {% else %}
-          <div class="empty">暂无内容</div>
-          {% endfor %}
-          <div class="tab_see_more">查看更多：<a class="btn_small" href="{{ url_for('search', sort='released' if key in ('new','soon') else 'relevance', specials=1 if key=='specials' else None) }}">{{ label }}</a></div>
-        </div>
-        {% endfor %}
-      </div>
-      <div class="tab_preview" id="tab_preview">
-        <h2 class="preview_name"></h2>
-        <div class="preview_review">总体用户评测：<span class="preview_review_text"></span></div>
-        <div class="preview_tags"></div>
-        <div class="preview_shots"></div>
-      </div>
-    </div>
-  </section>
-  {% endif %}
-
-  {# ---------------- 按类别浏览 ---------------- #}
-  {% if 'categories' in show %}
-  <section class="home_section">
-    <h2 class="home_title">按类别浏览</h2>
-    <div class="carousel category_carousel">
-      <button class="arrow left" type="button">‹</button>
-      <div class="carousel_viewport"><div class="carousel_track">
-        {% for page in category_pages %}
-        <div class="carousel_page"><div class="grid4">
-          {% for name, hue in page %}
-          <a class="category_tile" href="{{ url_for('search', tags=name) }}" style="background-image:url('{{ url_for('tag_art', hue=hue) }}')"><span>{{ name }}</span></a>
-          {% endfor %}
-        </div></div>
-        {% endfor %}
-      </div></div>
-      <button class="arrow right" type="button">›</button>
-      <div class="carousel_dots">{% for p in category_pages %}<span></span>{% endfor %}</div>
-    </div>
-  </section>
-  {% endif %}
-
-  {% if 'software' in show and software_pages %}
-  <section class="home_section">
-    <div class="home_title_row"><h2 class="home_title">软件</h2><a class="btn_small" href="{{ url_for('search', kind='software') }}">查看更多</a></div>
-    <div class="carousel under_carousel">
-      <button class="arrow left" type="button">‹</button>
-      <div class="carousel_viewport"><div class="carousel_track">
-        {% for page in software_pages %}<div class="carousel_page"><div class="grid4">{% for gm in page %}{{ capsule(gm) }}{% endfor %}</div></div>{% endfor %}
-      </div></div>
-      <button class="arrow right" type="button">›</button>
-      <div class="carousel_dots">{% for p in software_pages %}<span></span>{% endfor %}</div>
-    </div>
-  </section>
-  {% endif %}
 </div>
 
 <div id="global_hover"><div class="hover_arrow"></div><div class="hover_body"></div></div>
 <div hidden>
   {% for gm in featured %}{{ hover_card(gm) }}{% endfor %}
-  {% for page in special_pages %}{% for gm in page %}{{ hover_card(gm) }}{% endfor %}{% endfor %}
-  {% for t, games in tag_sections %}{% for gm in games %}{{ hover_card(gm) }}{% endfor %}{% endfor %}
-  {% for page in new_pages %}{% for gm in page %}{{ hover_card(gm) }}{% endfor %}{% endfor %}
-  {% for page in software_pages %}{% for gm in page %}{{ hover_card(gm) }}{% endfor %}{% endfor %}
-  {% for gm in recommended %}{{ hover_card(gm) }}{% endfor %}
 </div>
 {% endif %}
 {% endblock %}

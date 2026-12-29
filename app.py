@@ -1209,12 +1209,20 @@ def index():
         active_promos.append({"title": p["title"], "blurb": p["blurb"], "gname": p["gname"],
                               "game_id": p["game_id"], "discount": p["discount"], "days_left": days_left,
                               "ends_on": p["ends_on"]})
+    # 首页核心大数字
+    db = get_db()
+    home_stats = {
+        "games": db.execute("SELECT COUNT(*) FROM games WHERE status='approved'").fetchone()[0],
+        "free": db.execute("SELECT COUNT(*) FROM games WHERE status='approved' AND price_cents<=0").fetchone()[0],
+        "deals": db.execute("SELECT COUNT(*) FROM games WHERE status='approved' AND discount>0").fetchone()[0],
+        "players": db.execute("SELECT COUNT(*) FROM users").fetchone()[0],
+    }
     return render_template(
         "index.html", featured=featured, special_pages=chunks(specials, 4), tag_sections=tag_sections,
         new_pages=chunks(new_top, 4), tabs=tabs, software_pages=chunks(software, 4),
         category_pages=chunks(CATEGORY_TILES, 4), recommended=recommended, has_games=has_games,
         point_picks=point_picks, promos=promos, friends_playing=friends_playing,
-        top_sellers=top_sellers, active_promos=active_promos,
+        top_sellers=top_sellers, active_promos=active_promos, home_stats=home_stats,
     )
 
 
